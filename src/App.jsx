@@ -165,6 +165,7 @@ import {
   getAdminFarmers,
   getAdminFarmer,
   decideAdminFarmer,
+  checkAdminFarmerRegistry,
   getAdminEquipment,
   getAdminEquipmentOptions,
   getAdminEquipmentRecord,
@@ -327,6 +328,7 @@ export default function App() {
               <VerificationDetailPage
                 onLoadFarmer={getAdminFarmer}
                 onDecide={decideAdminFarmer}
+                onCheckRegistry={checkAdminFarmerRegistry}
               />
             }
           />

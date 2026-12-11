@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { USE_SAMPLE_DATA } from "../../config";
+import { USE_SAMPLE_DATA, KYC_PHOTOS_ENABLED } from "../../config";
 import useGoBack from "../../hooks/useGoBack";
 
 const CURRENT_YEAR = new Date().getFullYear();
@@ -226,7 +226,8 @@ export default function RegisterPage({
       return;
     }
 
-    if (!idDocument || !selfiePhoto) {
+    // KYC photos are only required while the feature is enabled (see config.js)
+    if (KYC_PHOTOS_ENABLED && (!idDocument || !selfiePhoto)) {
       setError(
         "Please upload both a valid ID photo and a selfie for KYC verification.",
       );
@@ -266,8 +267,10 @@ export default function RegisterPage({
     formData.append("sex", sex);
     formData.append("contactNumber", cleanContact);
     formData.append("address", trimmedAddress);
-    formData.append("idDocument", idDocument);
-    formData.append("selfiePhoto", selfiePhoto);
+    if (KYC_PHOTOS_ENABLED) {
+      formData.append("idDocument", idDocument);
+      formData.append("selfiePhoto", selfiePhoto);
+    }
 
     try {
       // [BACKEND -> FRONTEND] Expected response: { age, farmerId, kycStatus }
@@ -563,132 +566,134 @@ export default function RegisterPage({
                   </div>
                 </div>
 
-                {/* Row 4: KYC Verification */}
-                <div className="pt-1">
-                  <div className="flex flex-wrap items-baseline justify-between gap-1 mb-2">
-                    <h2 className="text-sm font-semibold text-neutral-900">
-                      Identity verification (KYC)
-                    </h2>
-                    <p className="text-xs text-[#60605d]">
-                      Verified securely on our server against your ID
-                    </p>
-                  </div>
+                {/* Row 4: KYC Verification (disabled for now: see KYC_PHOTOS_ENABLED in config.js) */}
+                {KYC_PHOTOS_ENABLED && (
+                  <div className="pt-1">
+                    <div className="flex flex-wrap items-baseline justify-between gap-1 mb-2">
+                      <h2 className="text-sm font-semibold text-neutral-900">
+                        Identity verification (KYC)
+                      </h2>
+                      <p className="text-xs text-[#60605d]">
+                        Verified securely on our server against your ID
+                      </p>
+                    </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {/* Valid ID upload */}
-                    <label
-                      htmlFor="kyc-id-upload"
-                      className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-neutral-300 bg-neutral-50/70 px-3.5 py-2.5 hover:border-[#2E5A36] transition cursor-pointer"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        {idPreviewUrl ? (
-                          <img
-                            src={idPreviewUrl}
-                            alt="Uploaded ID preview"
-                            className="h-10 w-12 shrink-0 rounded-lg object-cover border border-neutral-200"
-                          />
-                        ) : (
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#eef7ee] text-[#2E5A36] text-xs font-semibold">
-                            ID
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {/* Valid ID upload */}
+                      <label
+                        htmlFor="kyc-id-upload"
+                        className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-neutral-300 bg-neutral-50/70 px-3.5 py-2.5 hover:border-[#2E5A36] transition cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          {idPreviewUrl ? (
+                            <img
+                              src={idPreviewUrl}
+                              alt="Uploaded ID preview"
+                              className="h-10 w-12 shrink-0 rounded-lg object-cover border border-neutral-200"
+                            />
+                          ) : (
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#eef7ee] text-[#2E5A36] text-xs font-semibold">
+                              ID
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-medium text-neutral-900">
+                              {idDocument ? idDocument.name : "Valid ID photo"}
+                            </p>
+                            <p className="truncate text-xs text-neutral-500">
+                              {idDocument
+                                ? "Tap to replace"
+                                : "Upload government/co-op ID"}
+                            </p>
                           </div>
-                        )}
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-medium text-neutral-900">
-                            {idDocument ? idDocument.name : "Valid ID photo"}
-                          </p>
-                          <p className="truncate text-xs text-neutral-500">
-                            {idDocument
-                              ? "Tap to replace"
-                              : "Upload government/co-op ID"}
-                          </p>
                         </div>
-                      </div>
-                      <span className="shrink-0 text-xs font-semibold text-[#2E5A36]">
-                        {idDocument ? "Change" : "Upload"}
-                      </span>
-                      <input
-                        id="kyc-id-upload"
-                        name="idDocument"
-                        type="file"
-                        accept="image/*"
-                        onChange={handleFileSelect(setIdDocument)}
-                        className="sr-only"
-                      />
-                    </label>
+                        <span className="shrink-0 text-xs font-semibold text-[#2E5A36]">
+                          {idDocument ? "Change" : "Upload"}
+                        </span>
+                        <input
+                          id="kyc-id-upload"
+                          name="idDocument"
+                          type="file"
+                          accept="image/*"
+                          onChange={handleFileSelect(setIdDocument)}
+                          className="sr-only"
+                        />
+                      </label>
 
-                    {/* Live facial verification capture */}
-                    <div className="rounded-xl border border-dashed border-neutral-300 bg-neutral-50/70 px-3.5 py-2.5">
-                      {!isCameraOpen ? (
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            {selfiePreviewUrl ? (
-                              <img
-                                src={selfiePreviewUrl}
-                                alt="Captured selfie preview"
-                                className="h-10 w-10 shrink-0 rounded-full object-cover border border-neutral-200"
-                              />
-                            ) : (
-                              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#eef7ee] text-[#2E5A36] text-xs font-semibold">
-                                Face
+                      {/* Live facial verification capture */}
+                      <div className="rounded-xl border border-dashed border-neutral-300 bg-neutral-50/70 px-3.5 py-2.5">
+                        {!isCameraOpen ? (
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              {selfiePreviewUrl ? (
+                                <img
+                                  src={selfiePreviewUrl}
+                                  alt="Captured selfie preview"
+                                  className="h-10 w-10 shrink-0 rounded-full object-cover border border-neutral-200"
+                                />
+                              ) : (
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#eef7ee] text-[#2E5A36] text-xs font-semibold">
+                                  Face
+                                </div>
+                              )}
+                              <div className="min-w-0">
+                                <p className="truncate text-sm font-medium text-neutral-900">
+                                  {selfiePhoto
+                                    ? "Selfie captured"
+                                    : "Live selfie"}
+                                </p>
+                                <p className="truncate text-xs text-neutral-500">
+                                  {selfiePhoto
+                                    ? "Ready for KYC verification"
+                                    : "Capture live to match ID"}
+                                </p>
                               </div>
-                            )}
-                            <div className="min-w-0">
-                              <p className="truncate text-sm font-medium text-neutral-900">
-                                {selfiePhoto
-                                  ? "Selfie captured"
-                                  : "Live selfie"}
-                              </p>
-                              <p className="truncate text-xs text-neutral-500">
-                                {selfiePhoto
-                                  ? "Ready for KYC verification"
-                                  : "Capture live to match ID"}
-                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={startLiveCamera}
+                              className="shrink-0 rounded-lg bg-[#eef7ee] px-3 py-1.5 text-xs font-semibold text-[#2E5A36] hover:bg-[#dcefd2] transition cursor-pointer"
+                            >
+                              {selfiePhoto ? "Retake" : "Open camera"}
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="space-y-2.5">
+                            <video
+                              ref={videoRef}
+                              autoPlay
+                              playsInline
+                              muted
+                              className="w-full h-44 rounded-lg bg-black object-cover scale-x-[-1]"
+                            />
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={captureSelfie}
+                                className="flex-1 h-9 rounded-full bg-[#D9F8D9] hover:bg-[#c5f2c5] text-xs font-semibold text-neutral-900 transition cursor-pointer"
+                              >
+                                Capture photo
+                              </button>
+                              <button
+                                type="button"
+                                onClick={stopLiveCamera}
+                                className="px-3.5 h-9 rounded-full border border-neutral-300 bg-white hover:bg-neutral-100 text-xs font-medium text-neutral-700 transition cursor-pointer"
+                              >
+                                Cancel
+                              </button>
                             </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={startLiveCamera}
-                            className="shrink-0 rounded-lg bg-[#eef7ee] px-3 py-1.5 text-xs font-semibold text-[#2E5A36] hover:bg-[#dcefd2] transition cursor-pointer"
-                          >
-                            {selfiePhoto ? "Retake" : "Open camera"}
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="space-y-2.5">
-                          <video
-                            ref={videoRef}
-                            autoPlay
-                            playsInline
-                            muted
-                            className="w-full h-44 rounded-lg bg-black object-cover scale-x-[-1]"
-                          />
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={captureSelfie}
-                              className="flex-1 h-9 rounded-full bg-[#D9F8D9] hover:bg-[#c5f2c5] text-xs font-semibold text-neutral-900 transition cursor-pointer"
-                            >
-                              Capture photo
-                            </button>
-                            <button
-                              type="button"
-                              onClick={stopLiveCamera}
-                              className="px-3.5 h-9 rounded-full border border-neutral-300 bg-white hover:bg-neutral-100 text-xs font-medium text-neutral-700 transition cursor-pointer"
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        </div>
-                      )}
+                        )}
 
-                      {cameraError && (
-                        <p role="alert" className="mt-1.5 text-xs text-red-600">
-                          {cameraError}
-                        </p>
-                      )}
+                        {cameraError && (
+                          <p role="alert" className="mt-1.5 text-xs text-red-600">
+                            {cameraError}
+                          </p>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
+                )}
 
                 {/* [BACKEND -> FRONTEND] Error from backend, or a "server waking up" note.
                     The line is always rendered so the form doesn't jump when a message appears. */}

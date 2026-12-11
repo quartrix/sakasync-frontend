@@ -93,6 +93,8 @@ export default function VerificationDetailPage({
   onLoadFarmer,
   // [FRONTEND -> BACKEND] Callback from apiClient.js (decideAdminFarmer)
   onDecide,
+  // [FRONTEND -> BACKEND] Callback from apiClient.js (checkAdminFarmerRegistry)
+  onCheckRegistry,
 }) {
   const navigate = useNavigate();
   const { farmerId } = useParams();
@@ -109,6 +111,8 @@ export default function VerificationDetailPage({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSlow, setIsSlow] = useState(false);
   const [actionError, setActionError] = useState("");
+  const [isChecking, setIsChecking] = useState(false);
+  const [checkError, setCheckError] = useState("");
 
   const goToList = () => navigate("/admin/verifications");
 
@@ -210,6 +214,28 @@ export default function VerificationDetailPage({
       clearTimeout(slowTimer);
       setIsSlow(false);
       setIsSubmitting(false);
+    }
+  };
+
+  // Manual LGU registry check: runs only when the admin clicks the button
+  const handleCheckRegistry = async () => {
+    if (isChecking || !farmer || USE_SAMPLE_DATA) return;
+    if (!onCheckRegistry) {
+      setCheckError("The registry check is not connected to the server yet.");
+      return;
+    }
+    setIsChecking(true);
+    setCheckError("");
+    try {
+      // [FRONTEND <-> BACKEND] POST /api/admin/users/:id/registry-check
+      const data = await onCheckRegistry(farmer.id);
+      if (data && data.id) setFarmer(data);
+    } catch (err) {
+      setCheckError(
+        friendlyError(err, "Could not check the registry. Please try again."),
+      );
+    } finally {
+      setIsChecking(false);
     }
   };
 
@@ -332,7 +358,9 @@ export default function VerificationDetailPage({
               <section className={`${CARD} p-4 sm:p-6`}>
                 <p
                   className={`text-[11px] font-semibold ${
-                    check.matched ? "text-neutral-900" : "text-amber-700"
+                    check.matched || check.checked === false
+                      ? "text-neutral-900"
+                      : "text-amber-700"
                   }`}
                 >
                   {check.title ||
@@ -343,8 +371,27 @@ export default function VerificationDetailPage({
                 <p className="mt-3 text-xs leading-relaxed text-neutral-700">
                   {check.message}
                   {check.checkedAt &&
-                    ` Checked at ${formatTime(check.checkedAt)}.`}
+                    ` Checked ${formatDate(check.checkedAt)} at ${formatTime(check.checkedAt)}.`}
                 </p>
+                {check.canCheck && (
+                  <button
+                    type="button"
+                    onClick={handleCheckRegistry}
+                    disabled={isChecking}
+                    className="mt-4 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-xs font-medium text-neutral-900 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {isChecking
+                      ? "Checking registry..."
+                      : check.checked
+                        ? "Re-check LGU registry"
+                        : "Check LGU registry"}
+                  </button>
+                )}
+                {checkError && (
+                  <p role="alert" className="mt-2 text-[11px] text-red-700">
+                    {checkError}
+                  </p>
+                )}
               </section>
             )}
 

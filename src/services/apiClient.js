@@ -832,7 +832,13 @@ export async function getAdminFarmer(farmerId) {
     submitted: submitted ?? "",
     registry: found ? (matched ? submitted : "Different") : "—",
     matched: Boolean(matched),
-    matchLabel: !found ? "Not found" : matched ? "Matched" : "Mismatch",
+    matchLabel: !MATCH_LABEL[u.match_result]
+      ? "Not checked"
+      : !found
+        ? "Not found"
+        : matched
+          ? "Matched"
+          : "Mismatch",
   });
   const position = queue.findIndex((x) => x.user_id === u.user_id);
   const next = queue.find((x, i) => i > position && x.user_id !== u.user_id);
@@ -846,6 +852,9 @@ export async function getAdminFarmer(farmerId) {
     submittedAt: u.created_at,
     status,
     registryCheck: {
+      checked: Boolean(MATCH_LABEL[u.match_result]),
+      // Only accounts still awaiting a decision can be (re)checked
+      canCheck: UNREVIEWED.includes(u.account_status),
       matched: u.match_result === "match",
       title: MATCH_LABEL[u.match_result] || "Registry not checked yet",
       message:
@@ -853,8 +862,10 @@ export async function getAdminFarmer(farmerId) {
           ? "Name, birth year and sex match the LGU registry."
           : u.match_result === "partial_match"
             ? "The Farmer ID is in the registry but some details differ."
-            : "This Farmer ID was not found in the uploaded LGU registry.",
-      checkedAt: u.reviewed_at || u.created_at,
+            : u.match_result === "no_match"
+              ? "This Farmer ID was not found in the uploaded LGU registry."
+              : "Run the registry check to compare this registration with the uploaded LGU registry.",
+      checkedAt: MATCH_LABEL[u.match_result] ? u.verification_updated_at : null,
     },
     fields: [
       row("farmerId", "Farmer ID", u.farmer_id, found),
@@ -877,6 +888,13 @@ export async function getAdminFarmer(farmerId) {
         }
       : null,
   };
+}
+
+// [FRONTEND <-> BACKEND] POST /api/admin/users/:id/registry-check
+//   Manual LGU registry check, started by the admin (never automatic). Returns the refreshed application.
+export async function checkAdminFarmerRegistry(farmerId) {
+  await post(`/api/admin/users/${encodeURIComponent(farmerId)}/registry-check`, {});
+  return getAdminFarmer(farmerId);
 }
 
 // "Approve as member": verify the registration if it is not yet verified
