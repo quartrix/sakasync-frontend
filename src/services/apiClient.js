@@ -1630,3 +1630,41 @@ export async function getAdminAuditLog(filters = {}) {
     dateLabel: filters.date || "",
   };
 }
+
+// ---------- Announcements (admin) ----------
+
+// [FRONTEND <-> BACKEND] GET /api/notifications/announcements (the admin's cooperative, newest first)
+export async function getAdminAnnouncements() {
+  const data = await get("/api/notifications/announcements?page_size=50");
+  return {
+    announcements: itemsOf(data).map((a) => ({
+      id: a.id,
+      title: a.title,
+      message: a.message,
+      smsText: a.sms_text,
+      audience: a.audience,
+      recipientCount: a.recipient_count,
+      smsCount: a.sms_count,
+      createdAt: a.created_at,
+    })),
+  };
+}
+
+// [FRONTEND -> BACKEND] POST /api/notifications/announcements
+// payload: { title, message, audience: "members" | "area", sendSms, smsMessage? }
+export async function sendAdminAnnouncement(payload) {
+  const body = {
+    title: payload.title,
+    message: payload.message,
+    audience: payload.audience,
+    send_sms: Boolean(payload.sendSms),
+  };
+  if (payload.sendSms && payload.smsMessage?.trim())
+    body.sms_message = payload.smsMessage.trim();
+  const a = await post("/api/notifications/announcements", body);
+  return {
+    id: a.id,
+    recipientCount: a.recipient_count,
+    smsCount: a.sms_count,
+  };
+}

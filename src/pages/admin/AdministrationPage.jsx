@@ -26,6 +26,11 @@ const SECTIONS = [
     to: "/admin/pools",
   },
   {
+    label: "Announcements",
+    text: "Send cooperative news by dashboard and SMS",
+    to: "/admin/announcements",
+  },
+  {
     label: "Operations monitor",
     text: "Equipment utilization and bulk order status",
     to: "/admin/monitoring",

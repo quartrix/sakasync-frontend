@@ -26,6 +26,7 @@ const NAV = [
         badge: "reservations",
       },
       { label: "Pool requests", to: "/admin/pools", badge: "pools" },
+      { label: "Announcements", to: "/admin/announcements" },
     ],
   },
   {

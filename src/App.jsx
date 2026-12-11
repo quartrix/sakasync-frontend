@@ -180,6 +180,8 @@ import {
   getAdminReports,
   downloadAdminReport,
   getAdminAuditLog,
+  getAdminAnnouncements,
+  sendAdminAnnouncement,
 } from "./services/apiClient";
 import AdminShell from "./layouts/AdminShell";
 import AdminDashboardPage from "./pages/admin/AdminDashboardPage";
@@ -195,6 +197,7 @@ import MonitoringPage from "./pages/admin/MonitoringPage";
 import ReportsPage from "./pages/admin/ReportsPage";
 import AuditLogPage from "./pages/admin/AuditLogPage";
 import AdministrationPage from "./pages/admin/AdministrationPage";
+import AnnouncementsPage from "./pages/admin/AnnouncementsPage";
 
 export default function App() {
   return (
@@ -397,6 +400,15 @@ export default function App() {
           <Route
             path="/admin/audit-log"
             element={<AuditLogPage onLoadLog={getAdminAuditLog} />}
+          />
+          <Route
+            path="/admin/announcements"
+            element={
+              <AnnouncementsPage
+                onLoadAnnouncements={getAdminAnnouncements}
+                onSend={sendAdminAnnouncement}
+              />
+            }
           />
           <Route
             path="/admin/administration"
