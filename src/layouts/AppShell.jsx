@@ -1,85 +1,34 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Bell, CalendarCheck, Compass, UserRound } from "lucide-react";
+import useAccountStatus from "../hooks/useAccountStatus";
+import { VerificationBanner } from "../components/VerificationNotice";
 
 const FARMER_NAV_ITEMS = [
   {
     label: "Explore",
     to: "/farmer/equipment",
-    icon: (
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.9"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className="h-5 w-5"
-        aria-hidden="true"
-      >
-        <circle cx="11" cy="11" r="7" />
-        <path d="m21 21-4.3-4.3" />
-      </svg>
-    ),
+    icon: <Compass className="h-5 w-5" strokeWidth={1.9} aria-hidden="true" />,
   },
   {
     label: "Reserved",
     to: "/farmer/reservations",
-    icon: (
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.9"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className="h-5 w-5"
-        aria-hidden="true"
-      >
-        <path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-      </svg>
-    ),
+    icon: <CalendarCheck className="h-5 w-5" strokeWidth={1.9} aria-hidden="true" />,
   },
   {
     label: "Updates",
     to: "/farmer/updates",
-    icon: (
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.9"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className="h-5 w-5"
-        aria-hidden="true"
-      >
-        <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-        <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-      </svg>
-    ),
+    icon: <Bell className="h-5 w-5" strokeWidth={1.9} aria-hidden="true" />,
   },
   {
     label: "Profile",
     to: "/farmer/profile",
-    icon: (
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.9"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className="h-5 w-5"
-        aria-hidden="true"
-      >
-        <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-        <circle cx="12" cy="7" r="4" />
-      </svg>
-    ),
+    icon: <UserRound className="h-5 w-5" strokeWidth={1.9} aria-hidden="true" />,
   },
 ];
 
 export default function AppShell() {
   const navigate = useNavigate();
+  const { status, isBrowsingOnly } = useAccountStatus();
 
   return (
     <div className="min-h-dvh bg-white md:bg-[#f7f8f6] text-[#080808] flex flex-col">
@@ -120,6 +69,12 @@ export default function AppShell() {
 
       {/* Active Page Content (bottom padding on mobile clears fixed bottom nav) */}
       <main className="flex-1 pb-24 md:pb-10">
+        {/* Unverified farmers can browse everything; actions unlock after verification */}
+        {isBrowsingOnly && status && (
+          <div className="mx-auto w-full max-w-md px-5 pt-4 md:max-w-5xl md:px-8 md:pt-6">
+            <VerificationBanner status={status} />
+          </div>
+        )}
         <Outlet />
       </main>
 

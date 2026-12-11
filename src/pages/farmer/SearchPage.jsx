@@ -188,7 +188,7 @@ export default function SearchPage({
   const dateLabel = startDate ? formatRange(startDate, endDate) : "Add dates";
 
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-80px)] w-full max-w-md flex-col bg-white px-5 pt-5 md:max-w-2xl md:pt-8">
+    <div className="mx-auto flex min-h-[calc(100dvh-80px)] w-full max-w-md flex-col bg-white px-5 pt-5 md:max-w-2xl md:bg-transparent md:pt-8">
       {/* Close + Tabs */}
       <div className="mb-6 flex items-center gap-3">
         <button

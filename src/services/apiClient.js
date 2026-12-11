@@ -336,6 +336,30 @@ export async function logoutUser() {
   }
 }
 
+// ---------- Account status (verified accounts may act; others may only browse) ----------
+
+export const ACCOUNT_STATUS_EVENT = "sakasync:account-status";
+
+// Status saved at login (null when not logged in)
+export function getStoredAccountStatus() {
+  return currentUser()?.account_status || null;
+}
+
+// [FRONTEND <-> BACKEND] GET /api/auth/me: re-read the status so a farmer who was
+// verified while logged in is unlocked without logging out.
+export async function refreshAccountStatus() {
+  const me = await get("/api/auth/me");
+  const user = currentUser();
+  if (user && me?.account_status && user.account_status !== me.account_status) {
+    localStorage.setItem(
+      USER_KEY,
+      JSON.stringify({ ...user, account_status: me.account_status }),
+    );
+    window.dispatchEvent(new Event(ACCOUNT_STATUS_EVENT));
+  }
+  return me?.account_status || null;
+}
+
 // ---------- Farmer profile ----------
 
 const toProfile = (me) => ({
@@ -396,6 +420,16 @@ export async function getFarmerNotifications() {
       type: n.type,
     })),
   };
+}
+
+// [FRONTEND -> BACKEND] POST /api/notifications/:id/read
+export async function markNotificationRead(id) {
+  return post(`/api/notifications/${encodeURIComponent(id)}/read`, {});
+}
+
+// [FRONTEND -> BACKEND] POST /api/notifications/read-all
+export async function markAllNotificationsRead() {
+  return post("/api/notifications/read-all", {});
 }
 
 // [FRONTEND <-> BACKEND] GET /api/reservations (the farmer's own)

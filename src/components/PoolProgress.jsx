@@ -16,7 +16,7 @@ export default function PoolProgress({
     <div
       className={`rounded-2xl border border-neutral-100 bg-white p-4 shadow-[0_2px_10px_rgba(0,0,0,0.08)] ${className}`}
     >
-      <div className="flex items-center justify-between text-[11px] text-neutral-900">
+      <div className="flex items-center justify-between text-xs text-neutral-900">
         <span>
           {formatNumber(currentQuantity)}
           {unit} of {formatNumber(targetQuantity)}

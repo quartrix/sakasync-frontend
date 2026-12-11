@@ -5,6 +5,8 @@ import TopBar from "../../components/TopBar";
 import BackButton from "../../components/BackButton";
 import SampleBanner from "../../components/SampleBanner";
 import StatusLine from "../../components/StatusLine";
+import useAccountStatus from "../../hooks/useAccountStatus";
+import { VerifiedOnlyNote } from "../../components/VerificationNotice";
 import {
   LoadingState,
   ErrorState,
@@ -76,9 +78,11 @@ export default function RequestPoolPage({
     };
   }, [onLoadOptions, reloadKey]);
 
+  const { isVerified } = useAccountStatus();
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (isSubmitting || !isVerified) return;
 
     // Display check only; the backend validates it again
     const productName = name.trim();
@@ -136,7 +140,7 @@ export default function RequestPoolPage({
       />
 
       <main className="flex-1 flex md:items-start justify-center px-5 pt-5 pb-10 md:py-8">
-        <div className="w-full max-w-md md:max-w-xl md:rounded-[28px] md:border md:border-[#1b1b1b] md:bg-white md:p-8 md:shadow-sm">
+        <div className="w-full max-w-md md:max-w-xl md:rounded-[28px] md:border md:border-neutral-200 md:bg-white md:p-8 md:shadow-sm">
           <div className="mb-5 md:hidden">
             <BackButton onClick={goBack} label="Back to explore" />
           </div>
@@ -218,11 +222,12 @@ export default function RequestPoolPage({
 
               <button
                 type="submit"
-                disabled={isSubmitting}
+                disabled={isSubmitting || !isVerified}
                 className="w-full h-12 rounded-full bg-[#91f59a] hover:bg-[#7ce989] text-[15px] font-semibold text-black active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed transition cursor-pointer"
               >
                 {isSubmitting ? "Sending..." : "Send request"}
               </button>
+              {!isVerified && <VerifiedOnlyNote />}
             </form>
           )}
         </div>

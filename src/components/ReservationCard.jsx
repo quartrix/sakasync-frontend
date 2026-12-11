@@ -4,7 +4,7 @@ import StatusBadge from "./StatusBadge";
 // dateLabel is formatted by the page, so this card only displays
 export default function ReservationCard({ reservation, dateLabel }) {
   return (
-    <div className="overflow-hidden rounded-3xl border border-neutral-100 bg-white shadow-[0_2px_12px_rgba(0,0,0,0.08)] md:rounded-[28px] md:border-[#1b1b1b]">
+    <div className="overflow-hidden rounded-3xl border border-neutral-100 bg-white shadow-[0_2px_12px_rgba(0,0,0,0.08)] md:rounded-[28px] md:border-neutral-200">
       <PhotoFrame
         src={reservation.imageUrl}
         alt={reservation.equipmentName || "Reserved equipment"}

@@ -154,13 +154,13 @@ function Section({ title, hasItems, children }) {
         aria-label={`See all: ${title}`}
         className="mb-3 flex w-full items-center justify-between text-left text-neutral-900 cursor-pointer"
       >
-        <h2 className="text-[20px] font-semibold tracking-[-0.01em]">
+        <h2 className="text-[20px] font-semibold tracking-[-0.01em] md:text-[22px]">
           {title}
         </h2>
         <ChevronRightIcon />
       </button>
 
-      <div className="-mx-5 flex gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="-mx-5 flex gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:grid md:grid-cols-4 md:gap-4 md:overflow-visible md:px-0 lg:grid-cols-5">
         {children}
       </div>
     </section>
@@ -327,7 +327,7 @@ export default function EquipmentListPage({
   );
 
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-80px)] w-full max-w-md flex-col bg-white px-5 pt-5 md:max-w-4xl md:pt-8">
+    <div className="mx-auto flex min-h-[calc(100dvh-80px)] w-full max-w-md flex-col bg-white px-5 pt-5 md:max-w-5xl md:px-8 md:pt-8">
       {/* Search Bar */}
       <div className="mb-4 flex items-center gap-3">
         <button
@@ -420,13 +420,13 @@ export default function EquipmentListPage({
               hasItems={categories.length > 0}
             >
               {categories.map((category) => (
-                <div key={category.id} className="w-[122px] shrink-0 md:w-40">
+                <div key={category.id} className="w-[136px] shrink-0 md:w-auto">
                   <PhotoFrame
                     src={category.imageUrl}
                     alt={category.name}
-                    className="h-[122px] w-[122px] rounded-2xl md:h-40 md:w-40"
+                    className="h-[136px] w-[136px] rounded-2xl md:aspect-square md:h-auto md:w-full"
                   />
-                  <p className="mt-2 truncate text-xs font-medium text-neutral-900">
+                  <p className="mt-2 truncate text-sm font-medium text-neutral-900">
                     {category.name}
                   </p>
                 </div>

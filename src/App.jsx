@@ -150,6 +150,8 @@ import {
   updateFarmerAccount,
   logoutUser,
   getFarmerNotifications,
+  markNotificationRead,
+  markAllNotificationsRead,
   getFarmerReservations,
   getEquipmentExplore,
   getPoolsExplore,
@@ -240,7 +242,11 @@ export default function App() {
           <Route
             path="/farmer/updates"
             element={
-              <NotificationsPage onLoadNotifications={getFarmerNotifications} />
+              <NotificationsPage
+                onLoadNotifications={getFarmerNotifications}
+                onMarkRead={markNotificationRead}
+                onMarkAllRead={markAllNotificationsRead}
+              />
             }
           />
           <Route

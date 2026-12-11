@@ -320,7 +320,7 @@ export default function AccountSettingsPage({
 
       {/* Main Content */}
       <main className="flex-1 flex md:items-start justify-center px-5 pt-5 pb-10 md:py-8">
-        <div className="w-full max-w-md md:max-w-2xl md:rounded-[28px] md:border md:border-[#1b1b1b] md:bg-white md:p-8 md:shadow-sm">
+        <div className="w-full max-w-md md:max-w-2xl md:rounded-[28px] md:border md:border-neutral-200 md:bg-white md:p-8 md:shadow-sm">
           {/* Mobile Circular Back Button */}
           <div className="mb-5 md:hidden">
             <BackButton onClick={handleBack} label="Back to profile" />
@@ -439,7 +439,7 @@ export default function AccountSettingsPage({
                       : "Not provided"}
                 </p>
               </div>
-              <span className="shrink-0 rounded-full border border-neutral-200 bg-neutral-100 px-2.5 py-0.5 text-[11px] font-medium text-neutral-500">
+              <span className="shrink-0 rounded-full border border-neutral-200 bg-neutral-100 px-2.5 py-0.5 text-xs font-medium text-neutral-500">
                 Auto
               </span>
             </div>

@@ -105,7 +105,7 @@ export default function MyReservationsPage({
   const hasReservations = reservations.length > 0;
 
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-80px)] w-full max-w-md flex-col bg-white px-5 pt-5 md:max-w-2xl md:pt-8">
+    <div className="mx-auto flex min-h-[calc(100dvh-80px)] w-full max-w-md flex-col bg-white px-5 pt-5 md:max-w-2xl md:bg-transparent md:pt-8">
       {/* Page Header */}
       <div className="mb-5 flex items-center gap-4">
         <button

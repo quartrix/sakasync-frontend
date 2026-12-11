@@ -6,6 +6,8 @@ import BackButton from "../../components/BackButton";
 import SampleBanner from "../../components/SampleBanner";
 import StatusLine from "../../components/StatusLine";
 import CalendarView from "../../components/CalendarView";
+import useAccountStatus from "../../hooks/useAccountStatus";
+import { VerifiedOnlyNote } from "../../components/VerificationNotice";
 import { HeartIcon, ImageIcon } from "../../components/Icons";
 import {
   LoadingState,
@@ -281,12 +283,36 @@ export default function EquipmentCalendarPage({
 
   const images = equipment?.imageUrls || [];
   const aboutText = equipment?.about || "";
-  const canReserve = Boolean(confirmed && quote) && !isQuoting;
+  const { isVerified } = useAccountStatus();
+  const canReserve = Boolean(confirmed && quote) && !isQuoting && isVerified;
 
   const summaryNote =
     quote && confirmed
       ? `For ${quote.days} ${quote.days === 1 ? "day" : "days"}  ${formatRange(confirmed.startDate, confirmed.endDate)}`
       : "Select your dates, then press Add to see the total.";
+
+  // Price + Reserve, shown in the sticky bottom bar (phone/tablet) or the side panel (desktop)
+  const bookingBar = equipment && (
+    <>
+      <p className="text-base font-bold text-neutral-900">
+        {quote
+          ? formatPeso(quote.totalPrice)
+          : equipment.pricePerDay != null
+            ? `${formatPeso(equipment.pricePerDay)} / day`
+            : ""}
+      </p>
+      <StatusLine error={quoteError} note={summaryNote} />
+      <button
+        type="button"
+        onClick={handleReserve}
+        disabled={!canReserve}
+        className="mt-2 h-12 w-full rounded-full bg-[#91f59a] text-[15px] font-semibold text-black hover:bg-[#7ce989] active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed transition cursor-pointer"
+      >
+        Reserve
+      </button>
+      {!isVerified && <VerifiedOnlyNote className="mt-2" />}
+    </>
+  );
 
   return (
     <div className="min-h-dvh bg-white md:bg-[#f7f8f6] text-[#080808] flex flex-col">
@@ -297,7 +323,7 @@ export default function EquipmentCalendarPage({
       />
 
       <main className="flex-1 flex justify-center md:items-start md:py-6">
-        <div className="relative flex w-full max-w-md flex-col bg-white md:max-w-2xl md:rounded-[28px] md:border md:border-[#1b1b1b] md:shadow-sm">
+        <div className="relative flex w-full max-w-md flex-col bg-white md:max-w-2xl md:rounded-[28px] md:border md:border-neutral-200 md:shadow-sm lg:max-w-5xl lg:border-0 lg:bg-transparent lg:px-8 lg:shadow-none">
           {isLoading && <LoadingState message="Loading equipment..." />}
 
           {!isLoading && error && (
@@ -320,11 +346,13 @@ export default function EquipmentCalendarPage({
 
           {!isLoading && !error && equipment && (
             <>
+              <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-8">
+              <div className="lg:overflow-hidden lg:rounded-[28px] lg:border lg:border-neutral-200 lg:bg-white">
               {/* Photo Hero (scrolls sideways when there are several photos) */}
               <div className="relative">
                 <div
                   onScroll={handleHeroScroll}
-                  className="flex h-72 snap-x snap-mandatory overflow-x-auto bg-[#f4f4f2] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:h-96 md:rounded-t-[28px]"
+                  className="flex h-72 snap-x snap-mandatory overflow-x-auto bg-[#f4f4f2] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:h-96 md:rounded-t-[28px] lg:h-[420px] lg:rounded-none"
                 >
                   {images.length > 0 ? (
                     images.map((src, index) => (
@@ -381,20 +409,20 @@ export default function EquipmentCalendarPage({
               </div>
 
               {/* Content Card */}
-              <div className="relative -mt-6 rounded-t-3xl bg-white px-5 pt-6">
+              <div className="relative -mt-6 rounded-t-3xl bg-white px-5 pt-6 lg:mt-0 lg:rounded-none lg:px-8 lg:pb-8">
                 <SampleBanner />
 
                 {/* Title */}
                 <div className="text-center">
-                  <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-[#080808]">
+                  <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-[#080808] lg:text-[28px]">
                     {equipment.name}
                   </h1>
                   {equipment.subtitle && (
-                    <p className="mt-2 text-xs text-neutral-600">
+                    <p className="mt-2 text-xs text-neutral-600 lg:text-sm">
                       {equipment.subtitle}
                     </p>
                   )}
-                  <p className="mt-0.5 text-xs text-neutral-600">
+                  <p className="mt-0.5 text-xs text-neutral-600 lg:text-sm">
                     {[
                       equipment.location,
                       equipment.availableQuantity != null
@@ -409,12 +437,12 @@ export default function EquipmentCalendarPage({
                 {/* Organizer */}
                 {equipment.organizerName && (
                   <div className="mt-5 border-t border-neutral-200 pt-4">
-                    <p className="text-[10px] text-neutral-500">Organized by</p>
-                    <p className="mt-1 text-xs font-semibold text-neutral-900">
+                    <p className="text-xs text-neutral-500">Organized by</p>
+                    <p className="mt-1 text-xs font-semibold text-neutral-900 lg:text-sm">
                       {equipment.organizerName}
                     </p>
                     {equipment.organizerLocation && (
-                      <p className="mt-0.5 text-[11px] text-neutral-600">
+                      <p className="mt-0.5 text-xs text-neutral-600">
                         {equipment.organizerLocation}
                       </p>
                     )}
@@ -425,14 +453,14 @@ export default function EquipmentCalendarPage({
                 <ol className="mt-4 space-y-4 border-t border-neutral-200 pt-4">
                   {STEPS.map((step, index) => (
                     <li key={step.title} className="flex gap-4">
-                      <span className="w-5 shrink-0 text-[11px] text-neutral-500">
+                      <span className="w-5 shrink-0 text-xs text-neutral-500">
                         {String(index + 1).padStart(2, "0")}
                       </span>
                       <div>
-                        <p className="text-xs font-semibold text-neutral-900">
+                        <p className="text-xs font-semibold text-neutral-900 lg:text-sm">
                           {step.title}
                         </p>
-                        <p className="mt-0.5 text-[11px] text-neutral-600">
+                        <p className="mt-0.5 text-xs text-neutral-600 lg:text-sm">
                           {step.text}
                         </p>
                       </div>
@@ -447,7 +475,7 @@ export default function EquipmentCalendarPage({
                       About this equipment
                     </h2>
                     <p
-                      className={`mt-3 whitespace-pre-line text-xs leading-relaxed text-neutral-700 ${
+                      className={`mt-3 whitespace-pre-line text-xs leading-relaxed text-neutral-700 lg:text-sm ${
                         showFullAbout ? "" : "line-clamp-4"
                       }`}
                     >
@@ -463,8 +491,12 @@ export default function EquipmentCalendarPage({
                   </div>
                 )}
 
-                {/* Calendar */}
-                <div className="mt-6 pb-6">
+              </div>
+              </div>
+
+              {/* Booking panel: calendar (+ price and Reserve on desktop) */}
+              <aside className="px-5 lg:sticky lg:top-6 lg:rounded-[28px] lg:border lg:border-neutral-200 lg:bg-white lg:p-6">
+                <div className="mt-6 pb-6 lg:mt-0 lg:pb-0">
                   <h2 className="mb-4 text-lg font-semibold text-neutral-900">
                     Select reservation date
                   </h2>
@@ -501,26 +533,15 @@ export default function EquipmentCalendarPage({
                     </button>
                   </div>
                 </div>
+                <div className="mt-5 hidden border-t border-neutral-200 pt-4 lg:block">
+                  {bookingBar}
+                </div>
+              </aside>
               </div>
 
-              {/* Price + Reserve (sticks to the bottom of the screen) */}
-              <div className="sticky bottom-0 z-10 border-t border-neutral-200 bg-white px-5 pb-4 pt-3 md:rounded-b-[28px]">
-                <p className="text-base font-bold text-neutral-900">
-                  {quote
-                    ? formatPeso(quote.totalPrice)
-                    : equipment.pricePerDay != null
-                      ? `${formatPeso(equipment.pricePerDay)} / day`
-                      : ""}
-                </p>
-                <StatusLine error={quoteError} note={summaryNote} />
-                <button
-                  type="button"
-                  onClick={handleReserve}
-                  disabled={!canReserve}
-                  className="mt-2 h-12 w-full rounded-full bg-[#91f59a] text-[15px] font-semibold text-black hover:bg-[#7ce989] active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed transition cursor-pointer"
-                >
-                  Reserve
-                </button>
+              {/* Price + Reserve: sticks to the bottom of the screen on phones/tablets (desktop shows it in the side panel) */}
+              <div className="sticky bottom-0 z-10 border-t border-neutral-200 bg-white px-5 pb-4 pt-3 md:rounded-b-[28px] lg:hidden">
+                {bookingBar}
               </div>
             </>
           )}

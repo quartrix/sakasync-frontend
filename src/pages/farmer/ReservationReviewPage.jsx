@@ -5,6 +5,8 @@ import TopBar from "../../components/TopBar";
 import PhotoFrame from "../../components/PhotoFrame";
 import SampleBanner from "../../components/SampleBanner";
 import StatusLine from "../../components/StatusLine";
+import useAccountStatus from "../../hooks/useAccountStatus";
+import { VerifiedOnlyNote } from "../../components/VerificationNotice";
 import { EmptyState } from "../../components/PageStates";
 import { CloseIcon } from "../../components/Icons";
 import { eachDayKey, formatPeso, formatRange } from "../../utils/format";
@@ -113,7 +115,10 @@ export default function ReservationReviewPage({
     }
   };
 
+  const { isVerified } = useAccountStatus();
+
   const handleReserve = async () => {
+    if (!isVerified) return;
     if (isSubmitting || isQuoting || !booking) return;
     setError("");
 
@@ -180,7 +185,7 @@ export default function ReservationReviewPage({
       />
 
       <main className="flex-1 flex justify-center md:items-start md:py-6">
-        <div className="flex w-full max-w-md flex-col bg-white md:max-w-xl md:rounded-[28px] md:border md:border-[#1b1b1b] md:shadow-sm">
+        <div className="flex w-full max-w-md flex-col bg-white md:max-w-xl md:rounded-[28px] md:border md:border-neutral-200 md:shadow-sm">
           {/* Nothing to review (opened directly or after a lost session) */}
           {!booking && (
             <EmptyState
@@ -219,14 +224,14 @@ export default function ReservationReviewPage({
                     className="h-16 w-24 shrink-0 rounded-lg"
                   />
                   <div className="min-w-0">
-                    <p className="truncate text-[11px] text-neutral-500">
+                    <p className="truncate text-xs text-neutral-500">
                       {equipment?.organizerName}
                     </p>
                     <p className="text-sm font-semibold text-neutral-900">
                       {equipment?.name}
                     </p>
                     {equipment?.location && (
-                      <p className="truncate text-[11px] text-neutral-500">
+                      <p className="truncate text-xs text-neutral-500">
                         {equipment.location}
                       </p>
                     )}
@@ -398,7 +403,7 @@ export default function ReservationReviewPage({
                 <p className="text-base font-bold text-neutral-900">
                   {quote ? formatPeso(quote.totalPrice) : ""}
                 </p>
-                <p className="text-[11px] text-neutral-500">
+                <p className="text-xs text-neutral-500">
                   {dayLabel} {dateLabel}
                 </p>
 
@@ -416,11 +421,12 @@ export default function ReservationReviewPage({
                 <button
                   type="button"
                   onClick={handleReserve}
-                  disabled={isSubmitting || isQuoting || !quote}
+                  disabled={isSubmitting || isQuoting || !quote || !isVerified}
                   className="mt-1 h-12 w-full rounded-full bg-[#91f59a] text-[15px] font-semibold text-black hover:bg-[#7ce989] active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed transition cursor-pointer"
                 >
                   {isSubmitting ? "Reserving..." : "Reserve"}
                 </button>
+                {!isVerified && <VerifiedOnlyNote className="mt-2" />}
               </div>
             </>
           )}

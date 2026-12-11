@@ -52,7 +52,7 @@ export default function PoolJoinedPage() {
       <TopBar onBrandClick={goExplore} />
 
       <main className="flex-1 flex justify-center md:items-start md:py-6">
-        <div className="relative w-full max-w-md bg-white px-5 pb-6 pt-4 md:max-w-xl md:rounded-[28px] md:border md:border-[#1b1b1b] md:p-8 md:shadow-sm">
+        <div className="relative w-full max-w-md bg-white px-5 pb-6 pt-4 md:max-w-xl md:rounded-[28px] md:border md:border-neutral-200 md:p-8 md:shadow-sm">
           {/* Close */}
           <div className="flex justify-end">
             <button
@@ -203,7 +203,7 @@ export default function PoolJoinedPage() {
               <p className="mt-3 text-sm font-medium text-neutral-900">
                 The admin has been notified.
               </p>
-              <p className="mt-1 text-[11px] text-neutral-500">
+              <p className="mt-1 text-xs text-neutral-500">
                 You&rsquo;ll be notified when the admin approves your request.
               </p>
               <button

@@ -60,7 +60,7 @@ export function EmptyState({
       )}
       <h2 className="text-[14px] font-bold text-neutral-900">{title}</h2>
       {text && (
-        <p className="mt-2 max-w-[290px] text-[11px] leading-[1.6] text-neutral-500">
+        <p className="mt-2 max-w-[290px] text-xs leading-[1.6] text-neutral-500">
           {text}
         </p>
       )}

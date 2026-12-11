@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { CheckCheck } from "lucide-react";
 import notificationImage from "../../assets/waiting-icon.png";
 import { USE_SAMPLE_DATA } from "../../config";
 import SampleBanner from "../../components/SampleBanner";
@@ -31,6 +32,9 @@ const SAMPLE_NOTIFICATIONS = [
 export default function NotificationsPage({
   // [FRONTEND -> BACKEND] Callback from apiClient.js (getFarmerNotifications)
   onLoadNotifications,
+  // [FRONTEND -> BACKEND] Callbacks from apiClient.js (markNotificationRead / markAllNotificationsRead)
+  onMarkRead,
+  onMarkAllRead,
 }) {
   // [BACKEND -> FRONTEND] Stores notification records returned by backend
   const [notifications, setNotifications] = useState(
@@ -86,15 +90,72 @@ export default function NotificationsPage({
   }, [onLoadNotifications, reloadKey]);
 
   const hasNotifications = notifications.length > 0;
+  const unreadCount = notifications.filter((n) => !n.isRead).length;
+  const [actionError, setActionError] = useState("");
+
+  // Marked as read on screen at once; put back if the server refuses
+  const setRead = (ids, isRead) =>
+    setNotifications((list) =>
+      list.map((n) => (ids.includes(n.id) ? { ...n, isRead } : n)),
+    );
+
+  const handleMarkRead = async (id) => {
+    setActionError("");
+    setRead([id], true);
+    if (!onMarkRead || USE_SAMPLE_DATA) return;
+    try {
+      await onMarkRead(id);
+    } catch (err) {
+      setRead([id], false);
+      setActionError(err?.message || "Could not mark the notification as read.");
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    const ids = notifications.filter((n) => !n.isRead).map((n) => n.id);
+    if (!ids.length) return;
+    setActionError("");
+    setRead(ids, true);
+    if (!onMarkAllRead || USE_SAMPLE_DATA) return;
+    try {
+      await onMarkAllRead();
+    } catch (err) {
+      setRead(ids, false);
+      setActionError(err?.message || "Could not mark notifications as read.");
+    }
+  };
 
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-80px)] w-full max-w-md flex-col bg-white px-5 pt-5 md:max-w-2xl md:pt-8">
+    <div className="mx-auto flex min-h-[calc(100dvh-80px)] w-full max-w-md flex-col bg-white px-5 pt-5 md:max-w-2xl md:bg-transparent md:pt-8">
       {/* Page Header */}
-      <div className="mb-5">
-        <h1 className="text-[26px] font-bold tracking-[-0.02em] text-[#080808]">
-          Notifications
-        </h1>
+      <div className="mb-5 flex items-end justify-between gap-3">
+        <div>
+          <h1 className="text-[26px] font-bold tracking-[-0.02em] text-[#080808]">
+            Notifications
+          </h1>
+          {!isLoading && !error && hasNotifications && (
+            <p className="mt-0.5 text-xs text-neutral-500">
+              {unreadCount > 0 ? `${unreadCount} unread` : "All caught up"}
+            </p>
+          )}
+        </div>
+        {!isLoading && !error && unreadCount > 0 && (
+          <button
+            type="button"
+            onClick={handleMarkAllRead}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-neutral-300 px-3.5 py-1.5 text-xs font-medium text-neutral-800 hover:bg-neutral-100 transition cursor-pointer"
+          >
+            <CheckCheck className="h-4 w-4" aria-hidden="true" />
+            Mark all as read
+          </button>
+        )}
       </div>
+
+      {actionError && (
+        <p role="alert" className="mb-3 text-xs text-red-600">
+          {actionError}
+        </p>
+      )}
 
       {/* Shows only when VITE_USE_SAMPLE_DATA=true */}
       <SampleBanner className="mb-3" />
@@ -117,7 +178,10 @@ export default function NotificationsPage({
       )}
 
       {!isLoading && !error && hasNotifications && (
-        <NotificationList notifications={notifications} />
+        <NotificationList
+          notifications={notifications}
+          onMarkRead={handleMarkRead}
+        />
       )}
     </div>
   );

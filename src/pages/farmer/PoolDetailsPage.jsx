@@ -8,6 +8,8 @@ import BackButton from "../../components/BackButton";
 import PhotoFrame from "../../components/PhotoFrame";
 import SampleBanner from "../../components/SampleBanner";
 import StatusLine from "../../components/StatusLine";
+import useAccountStatus from "../../hooks/useAccountStatus";
+import { VerifiedOnlyNote } from "../../components/VerificationNotice";
 import {
   LoadingState,
   ErrorState,
@@ -180,7 +182,10 @@ export default function PoolDetailsPage({
   const canDecrease = quantity - step >= minQuantity;
   const canIncrease = quantity + step <= maxQuantity;
 
+  const { isVerified } = useAccountStatus();
+
   const handleJoin = async () => {
+    if (!isVerified) return;
     if (isSubmitting || isQuoting || !pool || !quote) return;
     setJoinError("");
 
@@ -251,6 +256,56 @@ export default function PoolDetailsPage({
   const problem =
     joinError || quoteError || (!isOpen ? "This bulk order is closed." : "");
 
+  // Total + Join, shown in the sticky bottom bar (phone/tablet) or the side panel (desktop)
+  const joinBar = pool && (
+    <>
+      <p className="text-lg font-bold text-neutral-900 underline underline-offset-2">
+        {isQuoting
+          ? "Updating..."
+          : quote
+            ? formatPeso(quote.totalPrice)
+            : ""}
+      </p>
+      <p className="text-xs text-neutral-500">
+        {quantity} {pool.unit} &times;{" "}
+        {formatPesoWhole(pool.pricePerUnit)}
+      </p>
+
+      {/* Always rendered so the bar doesn't jump when a message appears */}
+      <div className="mt-1 flex items-center gap-2">
+        <StatusLine
+          error={problem}
+          note={
+            isSlow
+              ? "Waking up the server, this can take up to a minute..."
+              : ""
+          }
+        />
+        {quoteError && (
+          <button
+            type="button"
+            onClick={() => setQuoteReloadKey((key) => key + 1)}
+            className="shrink-0 text-xs font-medium text-red-600 underline underline-offset-2 cursor-pointer"
+          >
+            Try again
+          </button>
+        )}
+      </div>
+
+      <button
+        type="button"
+        onClick={handleJoin}
+        disabled={
+          isSubmitting || isQuoting || !quote || !isOpen || !isVerified
+        }
+        className="mt-1 h-12 w-full rounded-full bg-[#91f59a] text-[15px] font-semibold text-black hover:bg-[#7ce989] active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed transition cursor-pointer"
+      >
+        {isSubmitting ? "Joining..." : "Join bulk order"}
+      </button>
+      {!isVerified && <VerifiedOnlyNote className="mt-2" />}
+    </>
+  );
+
   return (
     <div className="min-h-dvh bg-white md:bg-[#f7f8f6] text-[#080808] flex flex-col">
       <TopBar
@@ -260,7 +315,7 @@ export default function PoolDetailsPage({
       />
 
       <main className="flex-1 flex justify-center md:items-start md:py-6">
-        <div className="relative flex w-full max-w-md flex-col bg-white md:max-w-xl md:rounded-[28px] md:border md:border-[#1b1b1b] md:shadow-sm">
+        <div className="relative flex w-full max-w-md flex-col bg-white md:max-w-xl md:rounded-[28px] md:border md:border-neutral-200 md:shadow-sm lg:max-w-5xl lg:border-0 lg:bg-transparent lg:px-8 lg:shadow-none">
           {isLoading && <LoadingState message="Loading bulk order..." />}
 
           {!isLoading && error && (
@@ -283,11 +338,13 @@ export default function PoolDetailsPage({
 
           {!isLoading && !error && pool && (
             <>
+              <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-8">
+              <div className="lg:overflow-hidden lg:rounded-[28px] lg:border lg:border-neutral-200 lg:bg-white">
               {/* Photo Hero */}
               <PhotoFrame
                 src={pool.imageUrl}
                 alt={pool.name}
-                className="h-56 md:h-72 md:rounded-t-[28px]"
+                className="h-56 md:h-72 md:rounded-t-[28px] lg:h-96 lg:rounded-none"
               >
                 <BackButton
                   variant="overlay"
@@ -298,19 +355,19 @@ export default function PoolDetailsPage({
               </PhotoFrame>
 
               {/* Content Card */}
-              <div className="relative -mt-6 flex-1 rounded-t-3xl bg-white px-5 pb-6 pt-6">
+              <div className="relative -mt-6 flex-1 rounded-t-3xl bg-white px-5 pb-6 pt-6 lg:mt-0 lg:rounded-none lg:px-8 lg:pb-8">
                 <SampleBanner message="Sample data (nothing will be saved)" />
 
                 {/* Title */}
                 <div className="text-center">
-                  <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-[#080808]">
+                  <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-[#080808] lg:text-[28px]">
                     {pool.name}
                   </h1>
                   <p className="mt-1 text-lg font-semibold text-neutral-900">
                     {formatPesoWhole(pool.pricePerUnit)} / {pool.unit}
                   </p>
                   {pool.closesAt && (
-                    <p className="mt-1 text-xs text-neutral-600">
+                    <p className="mt-1 text-xs text-neutral-600 lg:text-sm">
                       Open until {formatDay(pool.closesAt)}
                     </p>
                   )}
@@ -334,9 +391,9 @@ export default function PoolDetailsPage({
 
                 {/* Organizer */}
                 {pool.organizerName && (
-                  <div className="mt-5 border-b border-neutral-200 pb-4">
-                    <p className="text-[10px] text-neutral-500">Organized by</p>
-                    <p className="mt-1 text-xs font-semibold text-neutral-900">
+                  <div className="mt-5 border-b border-neutral-200 pb-4 lg:border-b-0 lg:pb-0">
+                    <p className="text-xs text-neutral-500">Organized by</p>
+                    <p className="mt-1 text-xs font-semibold text-neutral-900 lg:text-sm">
                       {pool.organizerName}
                     </p>
                     {pool.organizerLocation && (
@@ -347,8 +404,12 @@ export default function PoolDetailsPage({
                   </div>
                 )}
 
-                {/* Quantity */}
-                <div className="mt-4 flex items-center justify-between gap-4">
+              </div>
+              </div>
+
+              {/* Booking panel: quantity (+ total and Join on desktop) */}
+              <aside className="px-5 lg:sticky lg:top-6 lg:rounded-[28px] lg:border lg:border-neutral-200 lg:bg-white lg:p-6">
+                <div className="flex items-center justify-between gap-4 pb-6 lg:pb-0">
                   <div>
                     <p className="text-xs font-semibold text-neutral-900">
                       Your quantity
@@ -384,51 +445,15 @@ export default function PoolDetailsPage({
                     </button>
                   </div>
                 </div>
+                <div className="mt-5 hidden border-t border-neutral-200 pt-4 lg:block">
+                  {joinBar}
+                </div>
+              </aside>
               </div>
 
-              {/* Total + Join (sticks to the bottom of the screen) */}
-              <div className="sticky bottom-0 z-10 border-t border-neutral-200 bg-white px-5 pb-4 pt-3 md:rounded-b-[28px]">
-                <p className="text-lg font-bold text-neutral-900 underline underline-offset-2">
-                  {isQuoting
-                    ? "Updating..."
-                    : quote
-                      ? formatPeso(quote.totalPrice)
-                      : ""}
-                </p>
-                <p className="text-[11px] text-neutral-500">
-                  {quantity} {pool.unit} &times;{" "}
-                  {formatPesoWhole(pool.pricePerUnit)}
-                </p>
-
-                {/* Always rendered so the bar doesn't jump when a message appears */}
-                <div className="mt-1 flex items-center gap-2">
-                  <StatusLine
-                    error={problem}
-                    note={
-                      isSlow
-                        ? "Waking up the server, this can take up to a minute..."
-                        : ""
-                    }
-                  />
-                  {quoteError && (
-                    <button
-                      type="button"
-                      onClick={() => setQuoteReloadKey((key) => key + 1)}
-                      className="shrink-0 text-xs font-medium text-red-600 underline underline-offset-2 cursor-pointer"
-                    >
-                      Try again
-                    </button>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleJoin}
-                  disabled={isSubmitting || isQuoting || !quote || !isOpen}
-                  className="mt-1 h-12 w-full rounded-full bg-[#91f59a] text-[15px] font-semibold text-black hover:bg-[#7ce989] active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed transition cursor-pointer"
-                >
-                  {isSubmitting ? "Joining..." : "Join bulk order"}
-                </button>
+              {/* Total + Join: sticks to the bottom of the screen on phones/tablets (desktop shows it in the side panel) */}
+              <div className="sticky bottom-0 z-10 border-t border-neutral-200 bg-white px-5 pb-4 pt-3 md:rounded-b-[28px] lg:hidden">
+                {joinBar}
               </div>
             </>
           )}

@@ -2,6 +2,18 @@ import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { USE_SAMPLE_DATA } from "../config";
 import { CloseIcon, MenuIcon } from "../components/Icons";
+import {
+  Activity,
+  CalendarCheck,
+  FileBarChart,
+  LayoutDashboard,
+  Megaphone,
+  Package,
+  ScrollText,
+  Settings,
+  Tractor,
+  UserCheck,
+} from "lucide-react";
 
 // Sample summary shown ONLY when VITE_USE_SAMPLE_DATA=true
 const SAMPLE_SUMMARY = {
@@ -13,33 +25,42 @@ const NAV = [
   {
     group: "Workspace",
     items: [
-      { label: "Overview", to: "/admin/dashboard" },
+      { label: "Overview", to: "/admin/dashboard", icon: LayoutDashboard },
       {
         label: "Farmer accounts",
         to: "/admin/verifications",
+        icon: UserCheck,
         badge: "farmers",
       },
-      { label: "Equipment", to: "/admin/equipment" },
+      { label: "Equipment", to: "/admin/equipment", icon: Tractor },
       {
         label: "Reservations",
         to: "/admin/reservations",
+        icon: CalendarCheck,
         badge: "reservations",
       },
-      { label: "Pool requests", to: "/admin/pools", badge: "pools" },
-      { label: "Announcements", to: "/admin/announcements" },
+      {
+        label: "Pool requests",
+        to: "/admin/pools",
+        badge: "pools",
+        icon: Package,
+      },
+      { label: "Announcements", to: "/admin/announcements", icon: Megaphone },
     ],
   },
   {
     group: "Insights",
     items: [
-      { label: "Monitoring", to: "/admin/monitoring" },
-      { label: "Reports", to: "/admin/reports" },
-      { label: "Audit log", to: "/admin/audit-log" },
+      { label: "Monitoring", to: "/admin/monitoring", icon: Activity },
+      { label: "Reports", to: "/admin/reports", icon: FileBarChart },
+      { label: "Audit log", to: "/admin/audit-log", icon: ScrollText },
     ],
   },
   {
     group: "Management",
-    items: [{ label: "Administration", to: "/admin/administration" }],
+    items: [
+      { label: "Administration", to: "/admin/administration", icon: Settings },
+    ],
   },
 ];
 
@@ -78,7 +99,15 @@ function SidebarContent({ summary, onLogout }) {
                     }`
                   }
                 >
-                  <span>{item.label}</span>
+                  <span className="flex items-center gap-2.5">
+                    {item.icon && (
+                      <item.icon
+                        className="h-4 w-4 shrink-0 text-neutral-500"
+                        aria-hidden="true"
+                      />
+                    )}
+                    {item.label}
+                  </span>
                   {count > 0 && (
                     <span className="text-xs text-neutral-500 tabular-nums">
                       {count}

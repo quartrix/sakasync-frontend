@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, ChevronDown } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { USE_SAMPLE_DATA, KYC_PHOTOS_ENABLED } from "../../config";
 import useGoBack from "../../hooks/useGoBack";
@@ -396,19 +397,7 @@ export default function RegisterPage({
               aria-label="Back to log in"
               className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#f4f4f2] text-neutral-800 hover:bg-[#e8e8e5] active:scale-95 transition cursor-pointer"
             >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="h-4.5 w-4.5"
-                aria-hidden="true"
-              >
-                <path d="M19 12H5" />
-                <path d="m12 19-7-7 7-7" />
-              </svg>
+              <ArrowLeft className="h-4.5 w-4.5" aria-hidden="true" />
             </button>
           </div>
 
@@ -574,18 +563,7 @@ export default function RegisterPage({
                           Prefer not to say
                         </option>
                       </select>
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-500"
-                        aria-hidden="true"
-                      >
-                        <path d="m6 9 6 6 6-6" />
-                      </svg>
+                      <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-500" aria-hidden="true" />
                     </div>
                   </div>
                 </div>

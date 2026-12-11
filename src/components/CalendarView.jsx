@@ -58,7 +58,7 @@ export default function CalendarView({
         {WEEKDAYS.map((day, index) => (
           <span
             key={day + index}
-            className="py-1 text-[11px] font-medium text-neutral-700"
+            className="py-1 text-xs font-medium text-neutral-700"
           >
             {day}
           </span>
