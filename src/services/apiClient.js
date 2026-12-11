@@ -1,155 +1,129 @@
-// URL of the api-gateway (set VITE_API_URL in .env, no trailing /api).
-// Production must be an https:// URL.
+// SakaSync API client.
+//
+// The pages call the functions below and expect the camelCase shapes described in each comment.
+// The backend (api-gateway, see backend/*/API.md) speaks snake_case inside an envelope
+// { success, message, data }. This file is the ONE place that translates between the two, so the
+// pages never need to know backend paths or field names.
+//
+// URL of the api-gateway: set VITE_API_URL in .env (no trailing /api). Production must be https://.
 const API_BASE_URL = (
-  import.meta.env.VITE_API_URL || "http://localhost:5000"
+  import.meta.env.VITE_API_URL || "http://localhost:3000"
 ).replace(/\/$/, "");
 
-export async function apiRequest(endpoint, options = {}) {
-  const token = localStorage.getItem("token");
+const TOKEN_KEY = "token";
+const REFRESH_KEY = "refreshToken";
+const USER_KEY = "user";
+
+// ---------- Low-level request ----------
+
+let refreshing = null; // one refresh at a time, shared by parallel requests
+
+async function refreshSession() {
+  const refreshToken = localStorage.getItem(REFRESH_KEY);
+  if (!refreshToken) return false;
+  refreshing ||= (async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/auth/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      });
+      if (!res.ok) return false;
+      const body = await res.json().catch(() => ({}));
+      saveSession(body?.data);
+      return Boolean(body?.data?.access_token);
+    } catch {
+      return false;
+    } finally {
+      setTimeout(() => (refreshing = null), 0);
+    }
+  })();
+  return refreshing;
+}
+
+function saveSession(session) {
+  if (!session) return;
+  if (session.access_token) localStorage.setItem(TOKEN_KEY, session.access_token);
+  if (session.refresh_token)
+    localStorage.setItem(REFRESH_KEY, session.refresh_token);
+  if (session.user) localStorage.setItem(USER_KEY, JSON.stringify(session.user));
+}
+
+function clearSession() {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(REFRESH_KEY);
+  localStorage.removeItem(USER_KEY);
+}
+
+const currentUser = () => {
+  try {
+    return JSON.parse(localStorage.getItem(USER_KEY) || "null");
+  } catch {
+    return null;
+  }
+};
+
+function firstDetail(body) {
+  const d = body?.error?.details;
+  return Array.isArray(d) && d[0]?.message
+    ? `${d[0].field ? `${d[0].field}: ` : ""}${d[0].message}`
+    : "";
+}
+
+// Sends a request to the gateway and returns the envelope's `data`.
+export async function apiRequest(endpoint, options = {}, retried = false) {
+  const token = localStorage.getItem(TOKEN_KEY);
   const isFormData = options.body instanceof FormData;
 
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
     ...options,
     headers: {
-      ...(isFormData ? {} : { "Content-Type": "application/json" }),
+      ...(isFormData || !options.body ? {} : { "Content-Type": "application/json" }),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options.headers,
     },
   });
 
-  const data = await response.json().catch(() => ({}));
+  const body = await response.json().catch(() => ({}));
+
+  // Access tokens are short-lived: refresh once and repeat the request
+  if (
+    response.status === 401 &&
+    !retried &&
+    body?.error?.code === "TOKEN_EXPIRED" &&
+    (await refreshSession())
+  ) {
+    return apiRequest(endpoint, options, true);
+  }
 
   if (!response.ok) {
-    // Free-tier hosts often return 502/503/504 while a sleeping service wakes up
     const waking = [502, 503, 504].includes(response.status);
-    throw new Error(
-      data?.message ||
+    const error = new Error(
+      (body?.error?.code === "VALIDATION_ERROR" && firstDetail(body)) ||
+        body?.message ||
         (waking
           ? "The server is waking up. Please try again in a few seconds."
           : "Something went wrong. Please try again."),
     );
+    error.status = response.status;
+    error.code = body?.error?.code;
+    throw error;
   }
 
-  return data;
+  return body && "data" in body ? body.data : body;
 }
 
-// ---------- Auth ----------
-
-// [FRONTEND -> BACKEND] POST /api/auth/login  { role, identifier, password, rememberId }
-// [BACKEND -> FRONTEND] { token, user: { id, role: "farmer" | "admin" } }
-export async function loginUser(payload) {
-  const data = await apiRequest("/api/auth/login", {
+const get = (endpoint) => apiRequest(endpoint, { method: "GET" });
+const post = (endpoint, data, headers) =>
+  apiRequest(endpoint, {
     method: "POST",
-    body: JSON.stringify({
-      role: payload.role,
-      identifier: payload.identifier,
-      password: payload.password,
-      rememberId: payload.rememberId,
-    }),
+    body: JSON.stringify(data ?? {}),
+    headers,
   });
-  if (data?.token) localStorage.setItem("token", data.token);
-  return data;
-}
+const patch = (endpoint, data) =>
+  apiRequest(endpoint, { method: "PATCH", body: JSON.stringify(data) });
 
-// [FRONTEND -> BACKEND] POST /api/auth/register (multipart: fullName, password, birthYear,
-//   sex, contactNumber, address, idDocument, selfiePhoto)
-// [BACKEND -> FRONTEND] { age, farmerId, kycStatus }  (age computed by backend)
-export async function registerFarmer(payload) {
-  return apiRequest("/api/auth/register", {
-    method: "POST",
-    body: payload.formData, // apiRequest skips Content-Type for FormData
-  });
-}
-
-// [FRONTEND -> BACKEND] POST /api/auth/reset-password  { role, identifier, contactNumber }
-// [BACKEND -> FRONTEND] OTP is sent by the backend via SMS (Semaphore)
-export async function requestPasswordReset(payload) {
-  return apiRequest("/api/auth/reset-password", {
-    method: "POST",
-    body: JSON.stringify({
-      role: payload.role,
-      identifier: payload.identifier,
-      contactNumber: payload.contactNumber,
-    }),
-  });
-}
-
-// [FRONTEND -> BACKEND] POST /api/auth/verify-reset-code  { role, identifier, contactNumber, code }
-// [BACKEND -> FRONTEND] optionally { resetToken }
-export async function verifyResetCode(payload) {
-  return apiRequest("/api/auth/verify-reset-code", {
-    method: "POST",
-    body: JSON.stringify({
-      role: payload.role,
-      identifier: payload.identifier,
-      contactNumber: payload.contactNumber,
-      code: payload.code,
-    }),
-  });
-}
-
-// [FRONTEND -> BACKEND] POST /api/auth/complete-reset
-//   { role, identifier, contactNumber, code, resetToken, newPassword }
-export async function completePasswordReset(payload) {
-  return apiRequest("/api/auth/complete-reset", {
-    method: "POST",
-    body: JSON.stringify({
-      role: payload.role,
-      identifier: payload.identifier,
-      contactNumber: payload.contactNumber,
-      code: payload.code,
-      resetToken: payload.resetToken,
-      newPassword: payload.newPassword,
-    }),
-  });
-}
-
-// [FRONTEND -> BACKEND] POST /api/auth/logout
-// Always clear the local token, even if the request fails
-export async function logoutUser() {
-  try {
-    return await apiRequest("/api/auth/logout", { method: "POST" });
-  } finally {
-    localStorage.removeItem("token");
-  }
-}
-
-// ---------- Farmer profile ----------
-
-// [FRONTEND <-> BACKEND] GET /api/farmer/profile
-// [BACKEND -> FRONTEND] { fullName, farmerId, membershipStatus, address, contactNumber, age, birthYear }
-// PROVISIONAL path: confirm with backend teammate (/api/farmer/profile vs /api/auth/me)
-export async function getFarmerProfile() {
-  return apiRequest("/api/farmer/profile", { method: "GET" });
-}
-
-// [FRONTEND -> BACKEND] PATCH /api/farmer/profile  { address } | { contactNumber } | { birthYear }
-// [BACKEND -> FRONTEND] updated profile (age is recomputed by backend if birthYear changed)
-export async function updateFarmerAccount(updates) {
-  return apiRequest("/api/farmer/profile", {
-    method: "PATCH",
-    body: JSON.stringify(updates),
-  });
-}
-
-// ---------- Updates / Reserved ----------
-
-// [FRONTEND <-> BACKEND] GET /api/farmer/updates
-// [BACKEND -> FRONTEND] { notifications: [{ id, title, message, isRead, createdAt }] }
-// PROVISIONAL endpoint: confirm with backend teammate
-export async function getFarmerNotifications() {
-  return apiRequest("/api/farmer/updates", { method: "GET" });
-}
-
-// [FRONTEND <-> BACKEND] GET /api/farmer/reservations
-// [BACKEND -> FRONTEND] { reservations: [{ id, equipmentName, reservationDate,
-//   cooperativeName, location, imageUrl }] }
-// PROVISIONAL endpoint and fields: confirm with backend teammate
-export async function getFarmerReservations() {
-  return apiRequest("/api/farmer/reservations", { method: "GET" });
-}
-
-// ---------- Explore: equipment ----------
+// ---------- Helpers ----------
 
 // Builds "?a=1&b=2", skipping empty values
 const toQuery = (filters = {}) => {
@@ -161,369 +135,1217 @@ const toQuery = (filters = {}) => {
   return text ? `?${text}` : "";
 };
 
-// [FRONTEND <-> BACKEND] GET /api/equipment/explore?category=&quantity=&location=&startDate=&endDate=
-// [BACKEND -> FRONTEND] { categories, popular, sections }  (the backend applies the filters)
-// PROVISIONAL endpoint and filter names: confirm with backend teammate
-export async function getEquipmentExplore(filters) {
-  return apiRequest(`/api/equipment/explore${toQuery(filters)}`, {
-    method: "GET",
+const itemsOf = (data) =>
+  Array.isArray(data) ? data : data?.items || data?.data || [];
+
+// Reads every page of a list endpoint (cooperative-sized data; capped for safety)
+async function getAll(endpoint, filters = {}, maxPages = 10) {
+  const all = [];
+  for (let page = 1; page <= maxPages; page += 1) {
+    const data = await get(
+      `${endpoint}${toQuery({ ...filters, page, page_size: 100 })}`,
+    );
+    const items = itemsOf(data);
+    all.push(...items);
+    const total = Number(data?.total);
+    if (!items.length || items.length < 100 || (total && all.length >= total))
+      break;
+  }
+  return all;
+}
+
+const paginate = (rows, page = 1, pageSize = 10) => {
+  const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
+  const current = Math.min(Math.max(1, Number(page) || 1), totalPages);
+  return {
+    rows: rows.slice((current - 1) * pageSize, current * pageSize),
+    total: rows.length,
+    page: current,
+    totalPages,
+  };
+};
+
+const pct = (part, whole) =>
+  whole > 0 ? Math.min(100, Math.round((part / whole) * 100)) : 0;
+const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+const shortCode = (prefix, id) =>
+  `${prefix}-${String(id || "").replace(/-/g, "").slice(0, 6).toUpperCase()}`;
+const titleCase = (s) =>
+  String(s || "")
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+const matchesText = (search, ...values) => {
+  const q = String(search || "").trim().toLowerCase();
+  return !q || values.some((v) => String(v || "").toLowerCase().includes(q));
+};
+
+// The cooperative runs on Philippine time. "YYYY-MM-DD" day keys <-> ISO instants.
+const PH = "+08:00";
+const dayStart = (key) => new Date(`${key}T00:00:00${PH}`);
+const addDaysKey = (key, n) => {
+  const d = dayStart(key);
+  d.setUTCDate(d.getUTCDate() + n);
+  return toDayKey(d);
+};
+const toDayKey = (value) =>
+  new Date(new Date(value).getTime() + 8 * 3600_000).toISOString().slice(0, 10);
+const daysBetween = (a, b) =>
+  Math.max(1, Math.round((new Date(b) - new Date(a)) / 86_400_000));
+
+// Inclusive day range -> booking window. A start on "today" begins a minute from now,
+// because the backend refuses windows that start in the past.
+function bookingWindow(startDate, endDate) {
+  const start = dayStart(startDate);
+  const soon = new Date(Date.now() + 60_000);
+  return {
+    start_at: (start < soon ? soon : start).toISOString(),
+    end_at: dayStart(addDaysKey(endDate || startDate, 1)).toISOString(),
+  };
+}
+
+const membershipLabel = (role) =>
+  role === "farmer_member" ? "Member" : role === "coop_admin" ? "Administrator" : "Non-member";
+
+const STATUS_LABELS = {
+  pending: "Pending review",
+  approved: "Approved",
+  rejected: "Rejected",
+  cancelled: "Cancelled",
+  completed: "Completed",
+};
+
+// ---------- Auth ----------
+
+// [FRONTEND -> BACKEND] POST /api/auth/login  { login_id, password }
+// [BACKEND -> FRONTEND] { token, user: { id, role: "farmer" | "admin", ... } }
+export async function loginUser(payload) {
+  const data = await post("/api/auth/login", {
+    login_id: String(payload.identifier || "").trim(),
+    password: payload.password,
+  });
+  saveSession(data);
+  const user = data?.user || {};
+  const role = user.role === "coop_admin" ? "admin" : "farmer";
+  if (payload.role && payload.role !== role) {
+    clearSession();
+    throw new Error(
+      role === "admin"
+        ? "This is an administrator account. Please use the Admin log in."
+        : "This is a farmer account. Please use the Farmer log in.",
+    );
+  }
+  return {
+    token: data?.access_token,
+    user: {
+      id: user.user_id,
+      role,
+      backendRole: user.role,
+      fullName: user.full_name,
+      loginId: user.login_id,
+      accountStatus: user.account_status,
+    },
+  };
+}
+
+// [FRONTEND -> BACKEND] POST /api/auth/register (JSON). The backend has no photo upload yet,
+//   so the ID and selfie photos are not sent; KYC is matched against the LGU registry instead.
+// [BACKEND -> FRONTEND] { age, farmerId, kycStatus }
+export async function registerFarmer(payload) {
+  const f = payload.formData;
+  const birthYear = Number(f.get("birthYear"));
+  const age = new Date().getFullYear() - birthYear;
+  const data = await post("/api/auth/register", {
+    full_name: f.get("fullName"),
+    farmer_id: f.get("farmerId"),
+    password: f.get("password"),
+    birth_year: birthYear,
+    age,
+    sex: String(f.get("sex") || "").toLowerCase(),
+    contact_number: f.get("contactNumber"),
+    address: f.get("address"),
+  });
+  return {
+    age,
+    farmerId: data?.farmer_id,
+    kycStatus:
+      data?.account_status === "verified" ? "Verified" : "Under review",
+  };
+}
+
+// [FRONTEND -> BACKEND] POST /api/auth/password-reset/request  { login_id }
+// The backend always answers 202 and texts a 6-digit code to the registered number.
+export async function requestPasswordReset(payload) {
+  return post("/api/auth/password-reset/request", {
+    login_id: String(payload.identifier || "").trim(),
   });
 }
 
-// [FRONTEND <-> BACKEND] GET /api/equipment/:id
+// The backend checks the code only when the new password is submitted, so this step just
+// checks the format and carries the code forward as the reset token.
+export async function verifyResetCode(payload) {
+  const code = String(payload.code || "").trim();
+  if (!/^\d{6}$/.test(code)) throw new Error("Enter the 6-digit code.");
+  return { resetToken: code };
+}
+
+// [FRONTEND -> BACKEND] POST /api/auth/password-reset/confirm { login_id, code, new_password }
+export async function completePasswordReset(payload) {
+  return post("/api/auth/password-reset/confirm", {
+    login_id: String(payload.identifier || "").trim(),
+    code: String(payload.code || payload.resetToken || "").trim(),
+    new_password: payload.newPassword,
+  });
+}
+
+// [FRONTEND -> BACKEND] POST /api/auth/logout. Always clear the local session.
+export async function logoutUser() {
+  try {
+    return await post("/api/auth/logout");
+  } finally {
+    clearSession();
+  }
+}
+
+// ---------- Farmer profile ----------
+
+const toProfile = (me) => ({
+  id: me.user_id,
+  fullName: me.full_name,
+  farmerId: me.farmer_id || me.admin_id,
+  membershipStatus: membershipLabel(me.role),
+  role: me.role,
+  accountStatus: me.account_status,
+  cooperativeName: me.cooperative_name || "",
+  address: me.address || "",
+  contactNumber: me.contact_number || "",
+  age: me.age,
+  birthYear: me.birth_year != null ? String(me.birth_year) : "",
+  sex: me.sex,
+});
+
+// [FRONTEND <-> BACKEND] GET /api/auth/me
+export async function getFarmerProfile() {
+  return toProfile(await get("/api/auth/me"));
+}
+
+// [FRONTEND -> BACKEND] PATCH /api/auth/me  { address } | { contact_number } | { birth_year, age }
+export async function updateFarmerAccount(updates) {
+  const body = {};
+  if (updates.address != null) body.address = updates.address;
+  if (updates.contactNumber != null) body.contact_number = updates.contactNumber;
+  if (updates.sex != null) body.sex = String(updates.sex).toLowerCase();
+  if (updates.birthYear != null) {
+    body.birth_year = Number(updates.birthYear);
+    body.age = new Date().getFullYear() - body.birth_year;
+  }
+  return toProfile(await patch("/api/auth/me", body));
+}
+
+// ---------- Updates / Reserved ----------
+
+// [FRONTEND <-> BACKEND] GET /api/notifications
+export async function getFarmerNotifications() {
+  const data = await get("/api/notifications?page_size=50");
+  return {
+    notifications: itemsOf(data).map((n) => ({
+      id: n.id,
+      title: n.title,
+      message: n.message,
+      isRead: Boolean(n.read),
+      createdAt: n.created_at,
+      type: n.type,
+    })),
+  };
+}
+
+// [FRONTEND <-> BACKEND] GET /api/reservations (the farmer's own)
+export async function getFarmerReservations() {
+  const items = await getAll("/api/reservations", { sort: "-start_at" }, 3);
+  return {
+    reservations: items.map((r) => ({
+      id: r.id,
+      equipmentName: r.equipment?.name || "Equipment",
+      reservationDate: r.start_at,
+      endDate: r.end_at,
+      cooperativeName: "",
+      location: r.equipment?.location || "",
+      imageUrl: "",
+      status: r.status,
+      statusLabel: STATUS_LABELS[r.status] || titleCase(r.status),
+      totalPrice: r.total_amount,
+      quantity: r.quantity,
+    })),
+  };
+}
+
+// ---------- Explore: equipment ----------
+
+const toEquipmentCard = (e) => ({
+  id: e.id,
+  name: e.name,
+  category: e.category,
+  location: e.location || "",
+  pricePerDay: e.price?.rate ?? e.rental_rate ?? null,
+  rateUnit: e.rate_unit,
+  rating: null,
+  imageUrl: "",
+  isFavorite: false,
+  isBookable: e.is_bookable,
+});
+
+// [FRONTEND <-> BACKEND] GET /api/equipment?category=&q=
+// [BACKEND -> FRONTEND] { categories, popular, sections }
+export async function getEquipmentExplore(filters = {}) {
+  const items = await getAll("/api/equipment", {
+    category: filters.category || undefined,
+    sort: "name",
+  });
+  const visible = items.filter(
+    (e) =>
+      matchesText(filters.location, e.location, e.cooperative_name) &&
+      (!filters.quantity || e.quantity >= Number(filters.quantity)),
+  );
+  const byCategory = new Map();
+  visible.forEach((e) => {
+    const key = e.category || "Other";
+    if (!byCategory.has(key)) byCategory.set(key, []);
+    byCategory.get(key).push(toEquipmentCard(e));
+  });
+  return {
+    categories: [...byCategory.keys()].map((name) => ({
+      id: name,
+      name,
+      imageUrl: "",
+    })),
+    popular: visible
+      .filter((e) => e.is_bookable)
+      .slice(0, 8)
+      .map(toEquipmentCard),
+    sections: [...byCategory.entries()].map(([name, list]) => ({
+      id: name,
+      title: name,
+      items: list,
+    })),
+  };
+}
+
+// [FRONTEND <-> BACKEND] GET /api/equipment/:id + /calendar (next 60 days)
 // [BACKEND -> FRONTEND] { id, name, subtitle, location, availableQuantity, pricePerDay,
 //   organizerName, organizerLocation, about, imageUrls, isFavorite, unavailableDates }
-// PROVISIONAL endpoint and fields: confirm with backend teammate
 export async function getEquipmentDetail(equipmentId) {
-  return apiRequest(`/api/equipment/${encodeURIComponent(equipmentId)}`, {
-    method: "GET",
-  });
+  const id = encodeURIComponent(equipmentId);
+  const e = await get(`/api/equipment/${id}`);
+  const unavailableDates = [];
+  let availableQuantity = e.quantity;
+  try {
+    const from = new Date();
+    const to = new Date(from.getTime() + 60 * 86_400_000);
+    const cal = await get(
+      `/api/equipment/${id}/calendar${toQuery({ start_at: from.toISOString(), end_at: to.toISOString() })}`,
+    );
+    availableQuantity = cal?.units_available ?? availableQuantity;
+    // Days fully taken by maintenance are shown as unavailable; the backend
+    // re-checks reservations when the booking is submitted.
+    (cal?.maintenance_windows || []).forEach((m) => {
+      if (m.units < e.quantity) return;
+      let key = toDayKey(m.start);
+      const last = toDayKey(m.end || to);
+      for (let i = 0; key <= last && i < 62; i += 1) {
+        unavailableDates.push(key);
+        key = addDaysKey(key, 1);
+      }
+    });
+  } catch {
+    /* calendar is indicative only */
+  }
+  return {
+    id: e.id,
+    name: e.name,
+    subtitle: e.category,
+    location: e.location || "",
+    availableQuantity,
+    pricePerDay: e.price?.rate ?? e.rental_rate,
+    rateUnit: e.rate_unit,
+    organizerName: e.cooperative_name || "Cooperative",
+    organizerLocation: e.location || "",
+    about: e.description || "",
+    imageUrls: [],
+    isFavorite: false,
+    isBookable: e.is_bookable,
+    unavailableDates,
+  };
 }
 
-// [FRONTEND -> BACKEND] POST /api/reservations/quote  { equipmentId, startDate, endDate, quantity }
+// [FRONTEND -> BACKEND] GET /api/equipment/:id/quote?start_at=&end_at=&quantity=
 // [BACKEND -> FRONTEND] { days, totalPrice, breakdown: [{ label, amount }] }
-// Price and day count are computed by the backend only.
 export async function getReservationQuote(payload) {
-  return apiRequest("/api/reservations/quote", {
-    method: "POST",
-    body: JSON.stringify({
-      equipmentId: payload.equipmentId,
-      startDate: payload.startDate,
-      endDate: payload.endDate,
-      quantity: payload.quantity,
-    }),
-  });
+  const w = bookingWindow(payload.startDate, payload.endDate);
+  const data = await get(
+    `/api/equipment/${encodeURIComponent(payload.equipmentId)}/quote${toQuery({ ...w, quantity: payload.quantity || 1 })}`,
+  );
+  const q = data?.quote || data?.quotes?.[data?.pricing_type] || data;
+  const unit = q.rate_unit === "per_hour" ? "hour" : "day";
+  return {
+    days: q.billable_units,
+    totalPrice: q.total_amount,
+    breakdown: [
+      {
+        label: `${q.applied_rate} x ${q.billable_units} ${unit}${q.billable_units === 1 ? "" : "s"} x ${q.quantity}`,
+        amount: q.total_amount,
+      },
+    ],
+  };
 }
 
-// [FRONTEND -> BACKEND] POST /api/reservations
-//   { equipmentId, startDate, endDate, quantity, paymentMethod: "cash" | "ewallet" }
-// [BACKEND -> FRONTEND] { id, status }
+// [FRONTEND -> BACKEND] POST /api/reservations  { equipment_id, start_at, end_at, quantity, remarks }
+// Payment is recorded later by the cooperative, so the chosen method goes in the remarks.
 export async function createReservation(payload) {
-  return apiRequest("/api/reservations", {
-    method: "POST",
-    body: JSON.stringify({
-      equipmentId: payload.equipmentId,
-      startDate: payload.startDate,
-      endDate: payload.endDate,
-      quantity: payload.quantity,
-      paymentMethod: payload.paymentMethod,
-    }),
-  });
+  const w = bookingWindow(payload.startDate, payload.endDate);
+  const key =
+    globalThis.crypto?.randomUUID?.().replace(/-/g, "") ||
+    `r${Date.now()}${Math.random().toString(36).slice(2, 10)}`;
+  const r = await post(
+    "/api/reservations",
+    {
+      equipment_id: payload.equipmentId,
+      ...w,
+      quantity: payload.quantity || 1,
+      remarks: payload.paymentMethod
+        ? `Preferred payment: ${payload.paymentMethod}`
+        : undefined,
+    },
+    { "Idempotency-Key": key.slice(0, 64) },
+  );
+  return { id: r.id, status: r.status };
 }
 
 // ---------- Explore: bulk pools ----------
 
-// [FRONTEND <-> BACKEND] GET /api/pools/explore?category=&quantity=&location=
-// [BACKEND -> FRONTEND] { open: [...], recommended: [...] }  (the backend applies the filters)
-// PROVISIONAL endpoint and filter names: confirm with backend teammate
-export async function getPoolsExplore(filters) {
-  return apiRequest(`/api/pools/explore${toQuery(filters)}`, { method: "GET" });
+const toPoolCard = (p) => ({
+  id: p.id,
+  name: p.product?.name,
+  price: p.unit_price ?? p.bulk_unit_price ?? null,
+  unit: p.product?.unit,
+  closesAt: p.deadline_at,
+  currentQuantity: p.accumulated_quantity,
+  targetQuantity: p.target_quantity ?? p.min_order_quantity,
+  imageUrl: "",
+});
+
+// [FRONTEND <-> BACKEND] GET /api/pools?status=open
+// [BACKEND -> FRONTEND] { open: [...], recommended: [...], canRequestPool }
+export async function getPoolsExplore(filters = {}) {
+  const pools = await getAll("/api/pools", {
+    status: "open",
+    sort: "deadline_at",
+  });
+  const visible = pools.filter(
+    (p) =>
+      (!filters.category || p.product?.category === filters.category) &&
+      (!filters.quantity ||
+        p.max_per_participant == null ||
+        p.max_per_participant >= Number(filters.quantity)),
+  );
+  const open = visible.map(toPoolCard);
+  return {
+    open,
+    // Closest to their minimum first: the pools where joining helps most
+    recommended: [...visible]
+      .filter((p) => !p.threshold_reached)
+      .sort((a, b) => a.remaining_to_minimum - b.remaining_to_minimum)
+      .slice(0, 4)
+      .map(toPoolCard),
+    canRequestPool: currentUser()?.role === "farmer_member",
+  };
 }
 
 // [FRONTEND <-> BACKEND] GET /api/pools/:id
-// [BACKEND -> FRONTEND] { id, name, unit, unitLabel, pricePerUnit, closesAt, currentQuantity,
-//   targetQuantity, percent, remainingQuantity, minOrder, orderStep, maxOrder,
-//   organizerName, organizerLocation, imageUrl, isOpen }
 export async function getPoolDetail(poolId) {
-  return apiRequest(`/api/pools/${encodeURIComponent(poolId)}`, {
-    method: "GET",
-  });
+  const p = await get(`/api/pools/${encodeURIComponent(poolId)}`);
+  const target = p.target_quantity ?? p.min_order_quantity;
+  const remaining = Math.max(0, round2(target - p.accumulated_quantity));
+  const mine = p.my_participation;
+  const unit = p.product?.unit || "";
+  return {
+    id: p.id,
+    name: p.product?.name,
+    unit,
+    unitLabel: unit === "bag" ? "bags" : unit,
+    pricePerUnit: p.unit_price ?? p.bulk_unit_price,
+    priceIsFinal: Boolean(p.unit_price_is_final),
+    closesAt: p.deadline_at,
+    currentQuantity: p.accumulated_quantity,
+    targetQuantity: target,
+    percent: pct(p.accumulated_quantity, target),
+    remainingQuantity: remaining,
+    minOrder: p.min_per_participant ?? 1,
+    orderStep: 1,
+    maxOrder: p.max_per_participant ?? Math.max(remaining, p.min_per_participant ?? 1, 1000),
+    organizerName: "Cooperative",
+    organizerLocation: "",
+    imageUrl: "",
+    isOpen:
+      p.status === "open" &&
+      new Date(p.deadline_at) > new Date() &&
+      (!p.opening_at || new Date(p.opening_at) <= new Date()),
+    myParticipation: mine
+      ? { id: mine.id, status: mine.status, quantity: mine.requested_quantity }
+      : null,
+  };
 }
 
-// [FRONTEND -> BACKEND] POST /api/pools/quote  { poolId, quantity }
-// [BACKEND -> FRONTEND] { totalPrice }  (computed by the backend only)
+// Price = the backend's unit price for this farmer x quantity (rounded to the centavo)
 export async function getPoolQuote(payload) {
-  return apiRequest("/api/pools/quote", {
-    method: "POST",
-    body: JSON.stringify({
-      poolId: payload.poolId,
-      quantity: payload.quantity,
-    }),
-  });
+  const pool = await getPoolDetail(payload.poolId);
+  return { totalPrice: round2(pool.pricePerUnit * Number(payload.quantity)) };
 }
 
-// [FRONTEND -> BACKEND] POST /api/pools/join  { poolId, quantity }
-// [BACKEND -> FRONTEND] { id, status, totalPrice, pool: { currentQuantity, targetQuantity, percent } }
+// [FRONTEND -> BACKEND] POST /api/pools/:id/join  { quantity }
 export async function joinPool(payload) {
-  return apiRequest("/api/pools/join", {
-    method: "POST",
-    body: JSON.stringify({
-      poolId: payload.poolId,
-      quantity: payload.quantity,
-    }),
-  });
+  const part = await post(
+    `/api/pools/${encodeURIComponent(payload.poolId)}/join`,
+    { quantity: Number(payload.quantity) },
+  );
+  const pool = await getPoolDetail(payload.poolId);
+  return {
+    id: part?.id,
+    status: part?.status,
+    totalPrice:
+      part?.total_due ?? round2(pool.pricePerUnit * Number(payload.quantity)),
+    pool: {
+      currentQuantity: pool.currentQuantity,
+      targetQuantity: pool.targetQuantity,
+      percent: pool.percent,
+    },
+  };
 }
 
-// [FRONTEND <-> BACKEND] GET /api/pools/request-options
-// [BACKEND -> FRONTEND] { canRequestPool }  (decided by the backend: members only)
-// PROVISIONAL endpoint and fields: confirm with backend teammate
+// Only cooperative members may request pools (decided by the backend; mirrored here for the UI)
 export async function getPoolRequestOptions() {
-  return apiRequest("/api/pools/request-options", { method: "GET" });
+  const me = await get("/api/auth/me");
+  return { canRequestPool: me.role === "farmer_member" };
 }
 
-// [FRONTEND -> BACKEND] POST /api/pools/requests  { name }
-// [BACKEND -> FRONTEND] { id, status }  (members only; saved as pending for the admin)
-// PROVISIONAL endpoint and fields: confirm with backend teammate
+// [FRONTEND -> BACKEND] POST /api/pools/requests  { request_type: "new_pool", proposed_name, proposed_unit }
 export async function createPoolRequest(payload) {
-  return apiRequest("/api/pools/requests", {
-    method: "POST",
-    body: JSON.stringify(payload),
+  const r = await post("/api/pools/requests", {
+    request_type: "new_pool",
+    proposed_name: String(payload.name || "").trim(),
+    proposed_unit: String(payload.unit || "unit").trim(),
+    ...(payload.quantity ? { requested_quantity: Number(payload.quantity) } : {}),
+    ...(payload.notes ? { notes: payload.notes } : {}),
   });
+  return { id: r.id, status: r.status };
 }
 
-// [FRONTEND <-> BACKEND] GET /api/search/suggestions
 // [BACKEND -> FRONTEND] { equipment: [{ id, name }], pools: [{ id, name, unit }] }
-// PROVISIONAL endpoint and fields: confirm with backend teammate
 export async function getSearchSuggestions() {
-  return apiRequest("/api/search/suggestions", { method: "GET" });
+  const [equipment, pools] = await Promise.all([
+    getAll("/api/equipment", { sort: "name" }),
+    getAll("/api/pools", { status: "open" }).catch(() => []),
+  ]);
+  return {
+    equipment: equipment.map((e) => ({ id: e.id, name: e.name })),
+    pools: pools.map((p) => ({
+      id: p.id,
+      name: p.product?.name,
+      unit: p.product?.unit,
+    })),
+  };
 }
 
-// [FRONTEND <-> BACKEND] GET /api/admin/summary
+// ---------- Admin ----------
+
+const pendingUsers = async () => {
+  const [a, b] = await Promise.all([
+    getAll("/api/admin/users", { status: "pending_verification" }),
+    getAll("/api/admin/users", { status: "needs_review" }),
+  ]);
+  return [...a, ...b].sort(
+    (x, y) => new Date(x.created_at) - new Date(y.created_at),
+  );
+};
+
+const countOf = async (endpoint, filters) =>
+  Number((await get(`${endpoint}${toQuery({ ...filters, page_size: 1 })}`))?.total) || 0;
+
 // [BACKEND -> FRONTEND] { adminName, badges: { farmers, reservations, pools } }
-// PROVISIONAL endpoint and fields: confirm with backend teammate
 export async function getAdminSummary() {
-  return apiRequest("/api/admin/summary", { method: "GET" });
+  const [me, farmers, reservations, requests] = await Promise.all([
+    get("/api/auth/me"),
+    pendingUsers().then((l) => l.length).catch(() => 0),
+    countOf("/api/reservations", { status: "pending" }).catch(() => 0),
+    get("/api/pools/requests?status=pending")
+      .then((d) => itemsOf(d).length)
+      .catch(() => 0),
+  ]);
+  return {
+    adminName: me.full_name,
+    badges: { farmers, reservations, pools: requests },
+  };
 }
 
-// [FRONTEND <-> BACKEND] GET /api/admin/overview
-// [BACKEND -> FRONTEND] { utilization: { percent, changePercent, items: [{ id, name, percent }] },
-//   attention: { total, items: [{ key, label, count }] },
-//   activePool: { id, name, unit, currentQuantity, targetQuantity, percent, closesAt } | null }
-// All percentages and counts are computed by the backend.
-// PROVISIONAL endpoint and fields: confirm with backend teammate
+const PERIODS = [
+  { key: "30d", label: "Last 30 days", days: 30 },
+  { key: "90d", label: "Last 90 days", days: 90 },
+  { key: "365d", label: "Last 12 months", days: 365 },
+];
+const periodOf = (key) => PERIODS.find((p) => p.key === key) || PERIODS[0];
+
+async function utilization(days) {
+  const to = new Date();
+  const from = new Date(to.getTime() - days * 86_400_000);
+  const prevFrom = new Date(from.getTime() - days * 86_400_000);
+  const q = (a, b) =>
+    get(`/api/reservations/utilization${toQuery({ from: a.toISOString(), to: b.toISOString() })}`);
+  const [now, before] = await Promise.all([q(from, to), q(prevFrom, from).catch(() => null)]);
+  const overall = (u) => {
+    const items = u?.items || [];
+    const booked = items.reduce((s, i) => s + i.booked_unit_hours, 0);
+    const cap = items.reduce((s, i) => s + i.capacity_unit_hours, 0);
+    return cap > 0 ? Math.round((booked / cap) * 100) : 0;
+  };
+  const percent = overall(now);
+  return {
+    percent,
+    changePercent: before ? percent - overall(before) : 0,
+    items: (now?.items || [])
+      .sort((a, b) => b.utilization_pct - a.utilization_pct)
+      .map((i) => ({
+        id: i.equipment_id,
+        name: i.name,
+        percent: Math.round(i.utilization_pct),
+      })),
+  };
+}
+
+const poolProgress = (p) => {
+  const target = p.target_quantity ?? p.min_order_quantity;
+  return {
+    id: p.id,
+    name: p.product?.name,
+    unit: p.product?.unit,
+    currentQuantity: p.accumulated_quantity,
+    targetQuantity: target,
+    percent: pct(p.accumulated_quantity, target),
+    closesAt: p.deadline_at,
+  };
+};
+
+// [BACKEND -> FRONTEND] { utilization, attention: { total, items }, activePool }
 export async function getAdminOverview() {
-  return apiRequest("/api/admin/overview", { method: "GET" });
+  const [util, farmers, reservations, requests, pools] = await Promise.all([
+    utilization(30).catch(() => ({ percent: 0, changePercent: 0, items: [] })),
+    pendingUsers().then((l) => l.length).catch(() => 0),
+    countOf("/api/reservations", { status: "pending" }).catch(() => 0),
+    get("/api/pools/requests?status=pending").then((d) => itemsOf(d).length).catch(() => 0),
+    get("/api/pools?status=open&sort=deadline_at&page_size=1").then(itemsOf).catch(() => []),
+  ]);
+  const items = [
+    { key: "farmers", label: "Farmer verifications", count: farmers },
+    { key: "reservations", label: "Reservation requests", count: reservations },
+    { key: "pools", label: "Pool requests", count: requests },
+  ];
+  return {
+    utilization: util,
+    attention: { total: farmers + reservations + requests, items },
+    activePool: pools[0] ? poolProgress(pools[0]) : null,
+  };
 }
 
-// [FRONTEND <-> BACKEND] GET /api/admin/farmers?status=&search=&sort=&page=
-// [BACKEND -> FRONTEND] { farmers: [{ id, fullName, registryId, registryResult, registryMatch,
-//   submittedAt }], total, page, totalPages, counts: { pending, approved, rejected } }
-// KYC matching, search, sorting, paging and counts are done by the backend.
-// PROVISIONAL endpoint and fields: confirm with backend teammate
-export async function getAdminFarmers(filters) {
-  return apiRequest(`/api/admin/farmers${toQuery(filters)}`, { method: "GET" });
+// --- Farmer verification (KYC against the LGU registry) ---
+
+const MATCH_LABEL = {
+  match: "Registry match",
+  partial_match: "Partial match",
+  no_match: "Not in registry",
+};
+const TAB_STATUS = { approved: "verified", rejected: "rejected" };
+
+// [FRONTEND <-> BACKEND] GET /api/admin/users?status=&q=
+export async function getAdminFarmers(filters = {}) {
+  const tab = filters.status || "pending";
+  const [rows, pending, verified, rejected] = await Promise.all([
+    tab === "pending"
+      ? pendingUsers()
+      : getAll("/api/admin/users", { status: TAB_STATUS[tab] || tab }),
+    pendingUsers().then((l) => l.length).catch(() => 0),
+    countOf("/api/admin/users", { status: "verified" }).catch(() => 0),
+    countOf("/api/admin/users", { status: "rejected" }).catch(() => 0),
+  ]);
+  let list = rows
+    .filter((u) => u.role !== "coop_admin")
+    .filter((u) => matchesText(filters.search, u.full_name, u.farmer_id));
+  if (filters.sort === "name") list.sort((a, b) => a.full_name.localeCompare(b.full_name));
+  else if (filters.sort === "newest")
+    list.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  const pageData = paginate(list, filters.page, 10);
+  return {
+    farmers: pageData.rows.map((u) => ({
+      id: u.user_id,
+      fullName: u.full_name,
+      registryId: u.farmer_id,
+      registryResult: MATCH_LABEL[u.match_result] || "Not checked",
+      registryMatch: u.match_result === "match",
+      submittedAt: u.created_at,
+      status: u.account_status,
+    })),
+    total: pageData.total,
+    page: pageData.page,
+    totalPages: pageData.totalPages,
+    counts: { pending, approved: verified, rejected },
+  };
 }
 
-// [FRONTEND <-> BACKEND] GET /api/admin/farmers/:id
-// [BACKEND -> FRONTEND] { id, fullName, applicationId, address, submittedAt, status,
-//   registryCheck: { matched, title, message, checkedAt },
-//   fields: [{ key, label, submitted, registry, matched, matchLabel }],
-//   idDocumentUrl, selfieUrl, queue: { position, total, nextId },
-//   decision: { status, note, decidedAt } }
-// The registry match is computed by the backend.
-// PROVISIONAL endpoint and fields: confirm with backend teammate
+// [FRONTEND <-> BACKEND] GET /api/admin/users/:id
 export async function getAdminFarmer(farmerId) {
-  return apiRequest(`/api/admin/farmers/${encodeURIComponent(farmerId)}`, {
-    method: "GET",
+  const [u, queue] = await Promise.all([
+    get(`/api/admin/users/${encodeURIComponent(farmerId)}`),
+    pendingUsers().catch(() => []),
+  ]);
+  const d = u.match_details || {};
+  const found = Boolean(d.farmer_id_found);
+  const row = (key, label, submitted, matched) => ({
+    key,
+    label,
+    submitted: submitted ?? "",
+    registry: found ? (matched ? submitted : "Different") : "—",
+    matched: Boolean(matched),
+    matchLabel: !found ? "Not found" : matched ? "Matched" : "Mismatch",
   });
+  const position = queue.findIndex((x) => x.user_id === u.user_id);
+  const next = queue.find((x, i) => i > position && x.user_id !== u.user_id);
+  const decided = !["pending_verification", "needs_review"].includes(u.account_status);
+  return {
+    id: u.user_id,
+    fullName: u.full_name,
+    applicationId: u.farmer_id,
+    address: u.address,
+    submittedAt: u.created_at,
+    status: u.account_status,
+    registryCheck: {
+      matched: u.match_result === "match",
+      title: MATCH_LABEL[u.match_result] || "Registry not checked yet",
+      message:
+        u.match_result === "match"
+          ? "Name, birth year and sex match the LGU registry."
+          : u.match_result === "partial_match"
+            ? "The Farmer ID is in the registry but some details differ."
+            : "This Farmer ID was not found in the uploaded LGU registry.",
+      checkedAt: u.reviewed_at || u.created_at,
+    },
+    fields: [
+      row("farmerId", "Farmer ID", u.farmer_id, found),
+      row("fullName", "Full name", u.full_name, d.name_match),
+      row("birthYear", "Birth year", u.birth_year, d.birth_year_match),
+      row("sex", "Sex", titleCase(u.sex), d.sex_match),
+    ],
+    idDocumentUrl: "",
+    selfieUrl: "",
+    queue: {
+      position: position >= 0 ? position + 1 : 0,
+      total: queue.length,
+      nextId: next?.user_id || null,
+    },
+    decision: decided
+      ? {
+          status: u.account_status,
+          note: u.verification_remarks || "",
+          decidedAt: u.reviewed_at,
+        }
+      : null,
+  };
 }
 
-// [FRONTEND -> BACKEND] POST /api/admin/farmers/:id/decision  { decision: "approve" | "reject", note }
-// [BACKEND -> FRONTEND] { status, nextId }
-// (backend saves the decision, updates KYC status, and sends the SMS through notification-service)
-// PROVISIONAL endpoint and fields: confirm with backend teammate
+// [FRONTEND -> BACKEND] POST /api/admin/users/:id/verification  { decision: verify | reject, remarks }
 export async function decideAdminFarmer(payload) {
-  return apiRequest(
-    `/api/admin/farmers/${encodeURIComponent(payload.farmerId)}/decision`,
+  const r = await post(
+    `/api/admin/users/${encodeURIComponent(payload.farmerId)}/verification`,
     {
-      method: "POST",
-      body: JSON.stringify({
-        decision: payload.decision,
-        note: payload.note,
-      }),
+      decision: payload.decision === "approve" ? "verify" : "reject",
+      ...(payload.note ? { remarks: payload.note } : {}),
     },
   );
+  const next = (await pendingUsers().catch(() => [])).find(
+    (x) => x.user_id !== payload.farmerId,
+  );
+  return { status: r?.account_status, nextId: next?.user_id || null };
 }
 
-// [FRONTEND <-> BACKEND] GET /api/admin/equipment?status=&search=&page=
-// [BACKEND -> FRONTEND] { items: [{ id, name, recordId, status, statusLabel, memberRate,
-//   serviceNote, imageUrl }], total, page, totalPages,
-//   counts: { available, rented, maintenance, total } }
-// Status, counts, search and paging are computed by the backend.
-// PROVISIONAL endpoint and fields: confirm with backend teammate
-export async function getAdminEquipment(filters) {
-  return apiRequest(`/api/admin/equipment${toQuery(filters)}`, {
-    method: "GET",
+// --- Equipment ---
+
+const equipmentStatus = (e) =>
+  e.maintenance_status === "under_maintenance"
+    ? "maintenance"
+    : e.availability_status === "available"
+      ? "available"
+      : "unavailable";
+const EQUIPMENT_STATUS_LABEL = {
+  available: "Available",
+  maintenance: "Maintenance",
+  unavailable: "Unavailable",
+};
+
+// [FRONTEND <-> BACKEND] GET /api/equipment (all of the cooperative's)
+export async function getAdminEquipment(filters = {}) {
+  const all = await getAll("/api/equipment", { sort: "name" });
+  const counts = { available: 0, rented: 0, maintenance: 0, total: all.length };
+  all.forEach((e) => {
+    const s = equipmentStatus(e);
+    if (s in counts) counts[s] += 1;
   });
+  const list = all
+    .filter((e) => !filters.status || equipmentStatus(e) === filters.status)
+    .filter((e) => matchesText(filters.search, e.name, e.category, e.id));
+  const pageData = paginate(list, filters.page, 10);
+  return {
+    items: pageData.rows.map((e) => {
+      const status = equipmentStatus(e);
+      return {
+        id: e.id,
+        name: e.name,
+        recordId: shortCode("EQ", e.id),
+        status,
+        statusLabel: EQUIPMENT_STATUS_LABEL[status],
+        memberRate: e.rental_rate,
+        serviceNote: `${e.quantity} unit${e.quantity === 1 ? "" : "s"} · ${titleCase(e.condition)}`,
+        imageUrl: "",
+      };
+    }),
+    total: pageData.total,
+    page: pageData.page,
+    totalPages: pageData.totalPages,
+    counts,
+  };
 }
 
-// [FRONTEND <-> BACKEND] GET /api/admin/equipment/options
-// [BACKEND -> FRONTEND] { categories: [{ id, name }] }
-// PROVISIONAL endpoint and fields: confirm with backend teammate
+// Categories are free text in the backend: offer the ones already in use plus common defaults
 export async function getAdminEquipmentOptions() {
-  return apiRequest("/api/admin/equipment/options", { method: "GET" });
+  const all = await getAll("/api/equipment", {}).catch(() => []);
+  const names = new Set([
+    "Tractor",
+    "Harvester",
+    "Thresher",
+    "Water pump",
+    "Tiller",
+    "Dryer",
+    ...all.map((e) => e.category).filter(Boolean),
+  ]);
+  return { categories: [...names].sort().map((name) => ({ id: name, name })) };
 }
 
-// [FRONTEND <-> BACKEND] GET /api/admin/equipment/:id
-// [BACKEND -> FRONTEND] { id, recordId, name, categoryId, memberRate, nonMemberRate, quantity,
-//   isAvailable, maintenanceStatus, lastServiced, nextServiceDue, adminNote, description, imageUrl }
-// PROVISIONAL endpoint and fields: confirm with backend teammate
+// [FRONTEND <-> BACKEND] GET /api/equipment/:id (+ latest maintenance record)
 export async function getAdminEquipmentRecord(equipmentId) {
-  return apiRequest(`/api/admin/equipment/${encodeURIComponent(equipmentId)}`, {
-    method: "GET",
-  });
+  const id = encodeURIComponent(equipmentId);
+  const [e, maint] = await Promise.all([
+    get(`/api/equipment/${id}`),
+    get(`/api/equipment/${id}/maintenance?page_size=20`).then(itemsOf).catch(() => []),
+  ]);
+  const done = maint.filter((m) => m.status === "completed");
+  const upcoming = maint.filter((m) => m.status === "scheduled");
+  return {
+    id: e.id,
+    recordId: shortCode("EQ", e.id),
+    name: e.name,
+    categoryId: e.category,
+    memberRate: e.rental_rate,
+    // The backend's non-member price is the surcharge price capped at the market rate
+    nonMemberRate: e.market_rate ?? e.non_member_price?.rate ?? "",
+    quantity: e.quantity,
+    isAvailable: e.availability_status === "available",
+    maintenanceStatus:
+      e.maintenance_status === "under_maintenance" ? "maintenance" : "operational",
+    lastServiced: done[0]?.downtime_end ? toDayKey(done[0].downtime_end) : "",
+    nextServiceDue: upcoming[0]?.downtime_start ? toDayKey(upcoming[0].downtime_start) : "",
+    adminNote: "",
+    description: e.description || "",
+    imageUrl: "",
+  };
 }
 
-// [FRONTEND -> BACKEND] POST /api/admin/equipment (multipart: name, categoryId, memberRate,
-//   nonMemberRate, quantity, isAvailable, maintenanceStatus, lastServiced, nextServiceDue,
-//   adminNote, description, photo)
-// [BACKEND -> FRONTEND] { id, recordId }  (backend generates the record ID and writes the audit log)
-// PROVISIONAL endpoint and fields: confirm with backend teammate
+const formNumber = (f, key) =>
+  f.get(key) === null || f.get(key) === "" ? undefined : Number(f.get(key));
+
+// [FRONTEND -> BACKEND] POST /api/equipment (JSON; photos are not stored by the backend yet)
 export async function createAdminEquipment(payload) {
-  return apiRequest("/api/admin/equipment", {
-    method: "POST",
-    body: payload.formData, // apiRequest skips Content-Type for FormData
+  const f = payload.formData;
+  const member = formNumber(f, "memberRate");
+  const nonMember = formNumber(f, "nonMemberRate");
+  const e = await post("/api/equipment", {
+    name: f.get("name"),
+    category: f.get("categoryId"),
+    rental_rate: member,
+    ...(nonMember != null && nonMember >= member ? { market_rate: nonMember } : {}),
+    quantity: formNumber(f, "quantity") ?? 1,
+    availability_status: f.get("isAvailable") === "false" ? "unavailable" : "available",
+    ...(f.get("description") ? { description: f.get("description") } : {}),
   });
+  await scheduleMaintenanceIfAsked(e.id, f);
+  return { id: e.id, recordId: shortCode("EQ", e.id) };
 }
 
-// [FRONTEND -> BACKEND] PATCH /api/admin/equipment/:id (multipart, same fields as create)
-// [BACKEND -> FRONTEND] updated record  (backend writes the audit log)
-// PROVISIONAL endpoint and fields: confirm with backend teammate
+async function scheduleMaintenanceIfAsked(id, f) {
+  if (f.get("maintenanceStatus") !== "maintenance") return;
+  const start = f.get("nextServiceDue")
+    ? dayStart(f.get("nextServiceDue"))
+    : new Date(Date.now() + 60_000);
+  await post(`/api/equipment/${encodeURIComponent(id)}/maintenance`, {
+    maintenance_type: "preventive",
+    downtime_start: (start < new Date() ? new Date(Date.now() + 60_000) : start).toISOString(),
+    status: "scheduled",
+    ...(f.get("adminNote") ? { description: f.get("adminNote") } : {}),
+  }).catch(() => {});
+}
+
+// [FRONTEND -> BACKEND] PATCH /api/equipment/:id, then /quantity and /availability when changed
 export async function updateAdminEquipment(payload) {
-  return apiRequest(
-    `/api/admin/equipment/${encodeURIComponent(payload.equipmentId)}`,
-    {
-      method: "PATCH",
-      body: payload.formData,
-    },
-  );
+  const id = encodeURIComponent(payload.equipmentId);
+  const f = payload.formData;
+  const current = await get(`/api/equipment/${id}`);
+  const member = formNumber(f, "memberRate");
+  const nonMember = formNumber(f, "nonMemberRate");
+  const info = {};
+  if (f.get("name") && f.get("name") !== current.name) info.name = f.get("name");
+  if (f.get("categoryId") && f.get("categoryId") !== current.category)
+    info.category = f.get("categoryId");
+  if ((f.get("description") || "") !== (current.description || ""))
+    info.description = f.get("description");
+  if (member != null && member !== current.rental_rate) info.rental_rate = member;
+  if (nonMember != null && nonMember >= (member ?? current.rental_rate) && nonMember !== current.market_rate)
+    info.market_rate = nonMember;
+  if (Object.keys(info).length) await patch(`/api/equipment/${id}`, info);
+
+  const quantity = formNumber(f, "quantity");
+  if (quantity != null && quantity !== current.quantity)
+    await patch(`/api/equipment/${id}/quantity`, { quantity });
+
+  const availability = f.get("isAvailable") === "false" ? "unavailable" : "available";
+  if (availability !== current.availability_status)
+    await patch(`/api/equipment/${id}/availability`, { availability_status: availability });
+
+  if (current.maintenance_status === "operational")
+    await scheduleMaintenanceIfAsked(payload.equipmentId, f);
+  return getAdminEquipmentRecord(payload.equipmentId);
 }
 
-// [FRONTEND <-> BACKEND] GET /api/admin/reservations?status=&page=
-// [BACKEND -> FRONTEND] { reservations: [{ id, requestCode, requesterName, membershipLabel,
-//   equipmentName, startDate, endDate, durationDays, totalPrice, status, statusLabel,
-//   statusNote }], total, page, totalPages, counts: { review, approved, all },
-//   recent: [{ id, requesterName, equipmentName, dateLabel, requestCode, statusLabel }] }
-// Auto-approval, conflict checks, totals and counts are done by the backend.
-// PROVISIONAL endpoint and fields: confirm with backend teammate
-export async function getAdminReservations(filters) {
-  return apiRequest(`/api/admin/reservations${toQuery(filters)}`, {
-    method: "GET",
-  });
+// --- Reservations ---
+
+const toAdminReservationRow = (r) => ({
+  id: r.id,
+  requestCode: shortCode("RES", r.id),
+  requesterName: r.user?.full_name || r.user?.login_id || "Farmer",
+  membershipLabel: r.pricing_type === "member" ? "Member" : "Non-member",
+  equipmentName: r.equipment?.name || "Equipment",
+  startDate: r.start_at,
+  endDate: r.end_at,
+  durationDays: r.billable_units,
+  totalPrice: r.total_amount,
+  status: r.status,
+  statusLabel: STATUS_LABELS[r.status] || titleCase(r.status),
+  statusNote:
+    r.status === "approved" && r.auto_approved
+      ? "Auto-approved (member)"
+      : r.rejection_reason || r.cancellation_reason || "",
+});
+
+// [FRONTEND <-> BACKEND] GET /api/reservations (the cooperative's)
+export async function getAdminReservations(filters = {}) {
+  const tab = filters.status || "review";
+  const status = tab === "review" ? "pending" : tab === "approved" ? "approved" : undefined;
+  const [data, review, approved, all, recent] = await Promise.all([
+    get(`/api/reservations${toQuery({ status, sort: "-created_at", page: filters.page || 1, page_size: 10 })}`),
+    countOf("/api/reservations", { status: "pending" }).catch(() => 0),
+    countOf("/api/reservations", { status: "approved" }).catch(() => 0),
+    countOf("/api/reservations", {}).catch(() => 0),
+    get("/api/reservations?sort=-created_at&page_size=5").then(itemsOf).catch(() => []),
+  ]);
+  const total = Number(data?.total) || 0;
+  return {
+    reservations: itemsOf(data).map(toAdminReservationRow),
+    total,
+    page: Number(data?.page) || 1,
+    totalPages: Math.max(1, Math.ceil(total / (Number(data?.page_size) || 10))),
+    counts: { review, approved, all },
+    recent: recent.map((r) => ({
+      id: r.id,
+      requesterName: r.user?.full_name || "Farmer",
+      equipmentName: r.equipment?.name || "Equipment",
+      dateLabel: new Date(r.created_at).toLocaleDateString("en-PH", { month: "short", day: "numeric" }),
+      requestCode: shortCode("RES", r.id),
+      statusLabel: STATUS_LABELS[r.status] || titleCase(r.status),
+    })),
+  };
 }
 
-// [FRONTEND <-> BACKEND] GET /api/admin/reservations/:id
-// [BACKEND -> FRONTEND] { id, requestCode, status, equipmentName, equipmentRecordId,
-//   availabilityNote, startDate, endDate, durationDays, rateLabel, ratePerDay, totalPrice,
-//   requester: { fullName, membershipLabel, address, submittedAt },
-//   checksTitle, checks: [{ label, passed }], queue: { nextId },
-//   decision: { status, note, decidedAt } }
-// PROVISIONAL endpoint and fields: confirm with backend teammate
+// [FRONTEND <-> BACKEND] GET /api/reservations/:id (+ live availability for the checks)
 export async function getAdminReservation(reservationId) {
-  return apiRequest(
-    `/api/admin/reservations/${encodeURIComponent(reservationId)}`,
-    {
-      method: "GET",
-    },
-  );
-}
-
-// [FRONTEND -> BACKEND] POST /api/admin/reservations/:id/decision  { decision: "approve" | "reject", note }
-// [BACKEND -> FRONTEND] { status, nextId }
-// (backend re-checks availability, writes the audit log, and publishes the event so
-//  notification-service sends the SMS)
-// PROVISIONAL endpoint and fields: confirm with backend teammate
-export async function decideAdminReservation(payload) {
-  return apiRequest(
-    `/api/admin/reservations/${encodeURIComponent(payload.reservationId)}/decision`,
-    {
-      method: "POST",
-      body: JSON.stringify({
-        decision: payload.decision,
-        note: payload.note,
-      }),
-    },
-  );
-}
-
-// [FRONTEND <-> BACKEND] GET /api/admin/pool-requests?status=&all=
-// [BACKEND -> FRONTEND] { requests: [{ id, type, typeLabel, status, statusLabel, title,
-//   submittedAt, requestedBy, membershipLabel, details: [{ label, value }] }], total,
-//   counts: { pending, accepted, rejected } }
-// PROVISIONAL endpoint and fields: confirm with backend teammate
-export async function getAdminPoolRequests(filters) {
-  return apiRequest(`/api/admin/pool-requests${toQuery(filters)}`, {
-    method: "GET",
-  });
-}
-
-// [FRONTEND -> BACKEND] POST /api/admin/pool-requests/:id/decision  { decision: "accept" | "reject", note }
-// [BACKEND -> FRONTEND] { status }
-// (backend creates the pool or adds the product, writes the audit log, notifies the member)
-// PROVISIONAL endpoint and fields: confirm with backend teammate
-export async function decideAdminPoolRequest(payload) {
-  return apiRequest(
-    `/api/admin/pool-requests/${encodeURIComponent(payload.requestId)}/decision`,
-    {
-      method: "POST",
-      body: JSON.stringify({
-        decision: payload.decision,
-        note: payload.note,
-      }),
-    },
-  );
-}
-
-// [FRONTEND <-> BACKEND] GET /api/admin/monitoring?period=&page=
-// [BACKEND -> FRONTEND] { periods: [{ key, label }], period,
-//   utilization: { percent, changePercent, items: [{ id, name, percent }] },
-//   availability: { totalUnits, available, rented, maintenance },
-//   pools: { activeCount, total, page, totalPages, items: [{ id, name, orderCode, statusLabel,
-//     quantityLabel, quantityNote, timelineLabel, timelineNote, steps: [{ label, done }] }] } }
-// All numbers and labels are computed by the backend.
-// PROVISIONAL endpoint and fields: confirm with backend teammate
-export async function getAdminMonitoring(filters) {
-  return apiRequest(`/api/admin/monitoring${toQuery(filters)}`, {
-    method: "GET",
-  });
-}
-
-// [FRONTEND <-> BACKEND] GET /api/admin/reports?period=
-// [BACKEND -> FRONTEND] { periods: [{ key, label }], period,
-//   cards: [{ key, label, value, format, change, changeUnit, changeLabel }],
-//   utilization: { percent, subtitle, months: [{ label, percent }] },
-//   operations: { caption, rows: [{ label, value }] }, updatedAt }
-// Revenue, counts and every percentage are computed by the backend.
-// PROVISIONAL endpoint and fields: confirm with backend teammate
-export async function getAdminReports(filters) {
-  return apiRequest(`/api/admin/reports${toQuery(filters)}`, { method: "GET" });
-}
-
-// [FRONTEND <-> BACKEND] GET /api/admin/reports/download?period=
-// [BACKEND -> FRONTEND] The report file (the backend picks the format and file name)
-// Not JSON, so this reads the response as a file instead of using apiRequest.
-// PROVISIONAL endpoint: confirm with backend teammate
-export async function downloadAdminReport(filters) {
-  const token = localStorage.getItem("token");
-
-  const response = await fetch(
-    `${API_BASE_URL}/api/admin/reports/download${toQuery(filters)}`,
-    {
-      method: "GET",
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    },
-  );
-
-  if (!response.ok) {
-    const data = await response.json().catch(() => ({}));
-    throw new Error(data?.message || "Could not download the report.");
+  const r = await get(`/api/reservations/${encodeURIComponent(reservationId)}`);
+  let cal = null;
+  try {
+    cal = await get(
+      `/api/equipment/${encodeURIComponent(r.equipment_id)}/calendar${toQuery({ start_at: r.start_at, end_at: r.end_at })}`,
+    );
+  } catch {
+    /* indicative only */
   }
-
-  const blob = await response.blob();
-  const disposition = response.headers.get("Content-Disposition") || "";
-  const match = /filename="?([^";]+)"?/i.exec(disposition);
-
-  return { blob, filename: match ? match[1] : "sakasync-report" };
+  let requester = { fullName: r.user?.full_name || "Farmer", address: "", submittedAt: r.created_at };
+  try {
+    const u = await get(`/api/admin/users/${encodeURIComponent(r.user?.id)}`);
+    requester = { fullName: u.full_name, address: u.address || "", submittedAt: r.created_at };
+  } catch {
+    /* name from the reservation is enough */
+  }
+  const queue = await get("/api/reservations?status=pending&sort=created_at&page_size=50")
+    .then(itemsOf)
+    .catch(() => []);
+  const next = queue.find((x) => x.id !== r.id);
+  // While pending, this reservation already holds its units, so add them back for the check
+  const free =
+    cal == null ? null : cal.units_available + (r.status === "pending" ? r.quantity : 0);
+  const unit = r.rate_unit === "per_hour" ? "hour" : "day";
+  return {
+    id: r.id,
+    requestCode: shortCode("RES", r.id),
+    status: r.status,
+    equipmentName: r.equipment?.name || "Equipment",
+    equipmentRecordId: shortCode("EQ", r.equipment_id),
+    availabilityNote:
+      free == null ? "" : `${Math.max(0, free)} of ${cal.quantity} units free for these dates`,
+    startDate: r.start_at,
+    endDate: r.end_at,
+    durationDays: r.billable_units,
+    rateLabel: `${r.pricing_type === "member" ? "Member" : "Non-member"} rate per ${unit}`,
+    ratePerDay: r.applied_rate,
+    totalPrice: r.total_amount,
+    requester: { ...requester, membershipLabel: r.pricing_type === "member" ? "Member" : "Non-member" },
+    checksTitle: "Booking checks",
+    checks: [
+      { label: "Equipment is available for these dates", passed: free == null ? true : free >= r.quantity },
+      { label: "Not under maintenance", passed: !cal || cal.units_in_maintenance < cal.quantity },
+      { label: "Dates are in the future", passed: new Date(r.start_at) > new Date() },
+    ],
+    queue: { nextId: next?.id || null },
+    decision:
+      r.status === "pending"
+        ? null
+        : {
+            status: r.status,
+            note: r.rejection_reason || r.remarks || "",
+            decidedAt: r.confirmed_at || r.updated_at,
+          },
+  };
 }
 
-// [FRONTEND <-> BACKEND] GET /api/admin/audit-log?type=&date=&adminId=&search=&page=
-// [BACKEND -> FRONTEND] { entries: [{ id, type, occurredAt, action, recordCode, recordName,
-//   details, adminName, adminRole }], total, page, totalPages,
-//   administrators: [{ id, name }], dateLabel }
-// Read-only. The backend writes every entry; the frontend never does.
-// PROVISIONAL endpoint and fields: confirm with backend teammate
-export async function getAdminAuditLog(filters) {
-  return apiRequest(`/api/admin/audit-log${toQuery(filters)}`, {
-    method: "GET",
+// [FRONTEND -> BACKEND] POST /api/reservations/:id/approve | /reject
+export async function decideAdminReservation(payload) {
+  const id = encodeURIComponent(payload.reservationId);
+  const r =
+    payload.decision === "approve"
+      ? await post(`/api/reservations/${id}/approve`, payload.note ? { remarks: payload.note } : {})
+      : await post(`/api/reservations/${id}/reject`, { reason: payload.note || "Not approved" });
+  const next = (
+    await get("/api/reservations?status=pending&sort=created_at&page_size=5").then(itemsOf).catch(() => [])
+  ).find((x) => x.id !== payload.reservationId);
+  return { status: r?.status, nextId: next?.id || null };
+}
+
+// --- Pool requests ---
+
+// [FRONTEND <-> BACKEND] GET /api/pools/requests?status=
+export async function getAdminPoolRequests(filters = {}) {
+  const all = itemsOf(await get("/api/pools/requests"));
+  const counts = { pending: 0, accepted: 0, rejected: 0 };
+  all.forEach((r) => {
+    if (r.status in counts) counts[r.status] += 1;
   });
+  const list = all.filter((r) => !filters.status || r.status === filters.status);
+  return {
+    requests: list.map((r) => ({
+      id: r.id,
+      type: r.request_type,
+      typeLabel: r.request_type === "new_pool" ? "New pool" : "Add product",
+      status: r.status,
+      statusLabel: titleCase(r.status),
+      title: r.proposed_name || "Requested product",
+      submittedAt: r.created_at,
+      requestedBy: r.user?.full_name || r.user?.login_id || "Member",
+      membershipLabel: "Member",
+      details: [
+        r.proposed_unit && { label: "Unit", value: r.proposed_unit },
+        r.requested_quantity != null && { label: "Quantity", value: String(r.requested_quantity) },
+        r.notes && { label: "Notes", value: r.notes },
+        r.review_remarks && { label: "Review note", value: r.review_remarks },
+      ].filter(Boolean),
+    })),
+    total: list.length,
+    counts,
+  };
+}
+
+// [FRONTEND -> BACKEND] POST /api/pools/requests/:id/reject { reason }
+// Accepting creates a pool, which needs terms this screen does not collect yet
+// (deadline, minimum order, bulk unit price): pass them as payload.pool to accept.
+export async function decideAdminPoolRequest(payload) {
+  const id = encodeURIComponent(payload.requestId);
+  if (payload.decision === "accept") {
+    if (!payload.pool)
+      throw new Error(
+        "Accepting needs the pool terms (deadline, minimum order, price). Create the pool with those terms first.",
+      );
+    const r = await post(`/api/pools/requests/${id}/accept`, { pool: payload.pool });
+    return { status: r?.status || "accepted" };
+  }
+  const r = await post(`/api/pools/requests/${id}/reject`, {
+    reason: payload.note || "Not approved",
+  });
+  return { status: r?.status || "rejected" };
+}
+
+// --- Monitoring and reports (computed from the services' own data) ---
+
+const POOL_STEPS = ["open", "closed", "received", "distributed", "completed"];
+
+export async function getAdminMonitoring(filters = {}) {
+  const period = periodOf(filters.period);
+  const [util, equipment, pools] = await Promise.all([
+    utilization(period.days).catch(() => ({ percent: 0, changePercent: 0, items: [] })),
+    getAll("/api/equipment", {}).catch(() => []),
+    getAll("/api/pools", { sort: "-created_at" }, 3).catch(() => []),
+  ]);
+  const totalUnits = equipment.reduce((s, e) => s + e.quantity, 0);
+  const maintenance = equipment
+    .filter((e) => e.maintenance_status === "under_maintenance")
+    .reduce((s, e) => s + e.quantity, 0);
+  const active = pools.filter((p) => ["open", "closed"].includes(p.status));
+  const pageData = paginate(active.length ? active : pools, filters.page, 5);
+  return {
+    periods: PERIODS.map(({ key, label }) => ({ key, label })),
+    period: period.key,
+    utilization: util,
+    availability: {
+      totalUnits,
+      available: Math.max(0, totalUnits - maintenance),
+      rented: 0,
+      maintenance,
+    },
+    pools: {
+      activeCount: active.length,
+      total: pageData.total,
+      page: pageData.page,
+      totalPages: pageData.totalPages,
+      items: pageData.rows.map((p) => {
+        const target = p.target_quantity ?? p.min_order_quantity;
+        const reached = POOL_STEPS.indexOf(p.status);
+        return {
+          id: p.id,
+          name: p.product?.name,
+          orderCode: shortCode("POOL", p.id),
+          statusLabel: titleCase(p.status),
+          quantityLabel: `${p.accumulated_quantity} / ${target} ${p.product?.unit || ""}`.trim(),
+          quantityNote: p.threshold_reached ? "Minimum reached" : `${p.remaining_to_minimum} to minimum`,
+          timelineLabel: new Date(p.deadline_at).toLocaleDateString("en-PH", { month: "short", day: "numeric" }),
+          timelineNote: p.status === "open" ? "Closes" : "Deadline",
+          steps: ["Open", "Closed", "Received", "Distributed", "Completed"].map((label, i) => ({
+            label,
+            done: reached >= i,
+          })),
+        };
+      }),
+    },
+  };
+}
+
+export async function getAdminReports(filters = {}) {
+  const period = periodOf(filters.period);
+  const from = new Date(Date.now() - period.days * 86_400_000);
+  const [util, reservations, pools, members] = await Promise.all([
+    utilization(period.days).catch(() => ({ percent: 0, changePercent: 0, items: [] })),
+    getAll("/api/reservations", { from: from.toISOString(), to: new Date().toISOString() }).catch(() => []),
+    getAll("/api/pools", {}, 3).catch(() => []),
+    countOf("/api/admin/users", { status: "verified" }).catch(() => 0),
+  ]);
+  const counted = reservations.filter((r) => ["approved", "completed"].includes(r.status));
+  const revenue = round2(counted.reduce((s, r) => s + (r.amount_paid || 0), 0));
+  const billed = round2(counted.reduce((s, r) => s + (r.total_amount || 0), 0));
+  const months = [];
+  for (let i = 5; i >= 0; i -= 1) {
+    const d = new Date();
+    d.setMonth(d.getMonth() - i);
+    months.push({ label: d.toLocaleDateString("en-PH", { month: "short" }), percent: 0 });
+  }
+  months[months.length - 1].percent = util.percent;
+  return {
+    periods: PERIODS.map(({ key, label }) => ({ key, label })),
+    period: period.key,
+    cards: [
+      { key: "revenue", label: "Payments recorded", value: revenue, format: "currency", change: null, changeUnit: "", changeLabel: "" },
+      { key: "reservations", label: "Reservations", value: counted.length, format: "number", change: null, changeUnit: "", changeLabel: "" },
+      { key: "pools", label: "Pools", value: pools.length, format: "number", change: null, changeUnit: "", changeLabel: "" },
+      { key: "farmers", label: "Verified farmers", value: members, format: "number", change: null, changeUnit: "", changeLabel: "" },
+    ],
+    utilization: {
+      percent: util.percent,
+      subtitle: `${period.label}, booked vs. available unit-hours`,
+      months,
+    },
+    operations: {
+      caption: period.label,
+      rows: [
+        { label: "Amount billed", value: billed },
+        { label: "Outstanding balance", value: round2(billed - revenue) },
+        { label: "Pending reservations", value: reservations.filter((r) => r.status === "pending").length },
+        { label: "Open pools", value: pools.filter((p) => p.status === "open").length },
+      ],
+    },
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+// The backend has no report file yet, so the same numbers are exported as CSV
+export async function downloadAdminReport(filters = {}) {
+  const r = await getAdminReports(filters);
+  const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const lines = [
+    ["Section", "Item", "Value"],
+    ...r.cards.map((c) => ["Summary", c.label, c.value]),
+    ["Utilization", "Overall %", r.utilization.percent],
+    ...r.operations.rows.map((x) => ["Operations", x.label, x.value]),
+  ].map((row) => row.map(esc).join(","));
+  return {
+    blob: new Blob([lines.join("\n")], { type: "text/csv" }),
+    filename: `sakasync-report-${r.period}-${toDayKey(new Date())}.csv`,
+  };
+}
+
+// [FRONTEND <-> BACKEND] GET /api/admin/audit-logs (read-only)
+export async function getAdminAuditLog(filters = {}) {
+  const all = await getAll("/api/admin/audit-logs", {}, 5);
+  const list = all
+    .filter((x) => !filters.type || x.record_type === filters.type || x.service?.startsWith(filters.type))
+    .filter((x) => !filters.date || toDayKey(x.created_at) === filters.date)
+    .filter((x) => !filters.adminId || x.actor_user_id === filters.adminId)
+    .filter((x) => matchesText(filters.search, x.action, x.record_type, x.record_id));
+  const pageData = paginate(list, filters.page, 15);
+  const admins = [...new Set(all.filter((x) => x.actor_role === "coop_admin").map((x) => x.actor_user_id))];
+  return {
+    entries: pageData.rows.map((x) => ({
+      id: x.id,
+      type: x.record_type,
+      occurredAt: x.created_at,
+      action: titleCase(String(x.action || "").replace(/\./g, " ")),
+      recordCode: x.record_id ? shortCode(String(x.record_type || "REC").slice(0, 3).toUpperCase(), x.record_id) : "",
+      recordName: titleCase(x.record_type),
+      details: x.details ? JSON.stringify(x.details) : x.outcome || "",
+      adminName: x.actor_user_id === currentUser()?.user_id ? "You" : titleCase(x.actor_role || "system"),
+      adminRole: titleCase(x.actor_role || "system"),
+    })),
+    total: pageData.total,
+    page: pageData.page,
+    totalPages: pageData.totalPages,
+    administrators: admins.map((id) => ({
+      id,
+      name: id === currentUser()?.user_id ? "You" : shortCode("ADM", id),
+    })),
+    dateLabel: filters.date || "",
+  };
 }

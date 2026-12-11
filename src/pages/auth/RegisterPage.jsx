@@ -25,6 +25,7 @@ export default function RegisterPage({
   const goBack = useGoBack("/farmer/equipment");
 
   const [fullName, setFullName] = useState("");
+  const [farmerId, setFarmerId] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [birthYear, setBirthYear] = useState("");
@@ -187,9 +188,11 @@ export default function RegisterPage({
     const trimmedAddress = address.trim();
     const cleanContact = contactNumber.replace(/\s+/g, "");
     const parsedYear = Number(birthYear);
+    const cleanFarmerId = farmerId.trim().toUpperCase();
 
     if (
       !trimmedName ||
+      !cleanFarmerId ||
       !password ||
       !birthYear ||
       !sex ||
@@ -208,6 +211,12 @@ export default function RegisterPage({
       setError(
         `Please enter a valid 4-digit birth year (1900–${CURRENT_YEAR}).`,
       );
+      return;
+    }
+
+    // Same rule as the backend: 3-32 letters, digits or hyphens
+    if (!/^[A-Z0-9-]{3,32}$/.test(cleanFarmerId)) {
+      setError("Farmer ID must be 3-32 letters, digits or hyphens.");
       return;
     }
 
@@ -251,6 +260,7 @@ export default function RegisterPage({
     // ASSUMED: contactNumber is accepted at signup. Confirm with backend teammate.
     const formData = new FormData();
     formData.append("fullName", trimmedName);
+    formData.append("farmerId", cleanFarmerId);
     formData.append("password", password);
     formData.append("birthYear", String(parsedYear));
     formData.append("sex", sex);
@@ -358,6 +368,26 @@ export default function RegisterPage({
                       placeholder="Enter your full name"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
+                      required
+                      className="w-full h-11.5 px-4 rounded-xl border border-neutral-200 bg-neutral-50/70 text-base text-neutral-900 placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-[#286c34]/20 focus:border-[#2E5A36] transition"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="register-farmer-id"
+                      className="block text-sm font-semibold text-neutral-900 mb-1.5"
+                    >
+                      Farmer ID
+                    </label>
+                    <input
+                      id="register-farmer-id"
+                      name="farmerId"
+                      type="text"
+                      autoComplete="username"
+                      placeholder="Your registry Farmer ID"
+                      value={farmerId}
+                      onChange={(e) => setFarmerId(e.target.value.slice(0, 32))}
                       required
                       className="w-full h-11.5 px-4 rounded-xl border border-neutral-200 bg-neutral-50/70 text-base text-neutral-900 placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-[#286c34]/20 focus:border-[#2E5A36] transition"
                     />
