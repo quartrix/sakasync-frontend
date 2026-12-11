@@ -45,7 +45,7 @@ function GardenFallback() {
         x="320"
         y="330"
         fill="#4c5155"
-        fontFamily="Arial, sans-serif"
+        fontFamily="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
         fontSize="16"
         textAnchor="middle"
       >
