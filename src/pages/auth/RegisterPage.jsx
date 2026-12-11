@@ -686,7 +686,10 @@ export default function RegisterPage({
                         )}
 
                         {cameraError && (
-                          <p role="alert" className="mt-1.5 text-xs text-red-600">
+                          <p
+                            role="alert"
+                            className="mt-1.5 text-xs text-red-600"
+                          >
                             {cameraError}
                           </p>
                         )}

@@ -28,11 +28,19 @@ export default function NotificationList({ notifications = [] }) {
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-start justify-between gap-2">
-                <h3 className="text-sm font-semibold text-neutral-900">{n.title || "Notification"}</h3>
-                {!n.isRead && <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-green-500" />}
+                <h3 className="text-sm font-semibold text-neutral-900">
+                  {n.title || "Notification"}
+                </h3>
+                {!n.isRead && (
+                  <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-green-500" />
+                )}
               </div>
-              <p className="mt-1 text-xs leading-relaxed text-neutral-600">{n.message || ""}</p>
-              <p className="mt-2 text-[10px] text-neutral-400">{formatDate(n.createdAt)}</p>
+              <p className="mt-1 text-xs leading-relaxed text-neutral-600">
+                {n.message || ""}
+              </p>
+              <p className="mt-2 text-[10px] text-neutral-400">
+                {formatDate(n.createdAt)}
+              </p>
             </div>
           </div>
         </div>

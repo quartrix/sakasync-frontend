@@ -121,7 +121,9 @@ export default function SearchPage({
   // Display-only search over the category names already loaded
   const query = categoryQuery.trim().toLowerCase();
   const list = (isEquipment ? suggestions.equipment : suggestions.pools) || [];
-  const visible = list.filter((c) => !query || c.name?.toLowerCase().includes(query));
+  const visible = list.filter(
+    (c) => !query || c.name?.toLowerCase().includes(query),
+  );
   const selected = list.find((c) => c.id === selectedId);
 
   const handleTabChange = (nextTab) => {
@@ -169,7 +171,9 @@ export default function SearchPage({
     // GET /api/equipment/explore?category=&quantity=&location=&startDate=&endDate=
     // GET /api/pools/explore?category=&quantity=&location=
     // PROVISIONAL: confirm filter names with backend teammate. The backend does the matching.
-    const params = new URLSearchParams({ tab: isEquipment ? "equipment" : "pools" });
+    const params = new URLSearchParams({
+      tab: isEquipment ? "equipment" : "pools",
+    });
     if (selectedId) params.set("category", selectedId);
     if (quantity > 0) params.set("quantity", String(quantity));
     if (location.trim()) params.set("location", location.trim());
@@ -255,10 +259,16 @@ export default function SearchPage({
 
           {visible.length === 0 ? (
             <p className="rounded-2xl bg-[#f4f4f2] px-4 py-3 text-xs text-neutral-500">
-              {query ? "No categories match your search." : "No categories yet."}
+              {query
+                ? "No categories match your search."
+                : "No categories yet."}
             </p>
           ) : (
-            <div className={`divide-y divide-neutral-100 ${CARD_CLASS}`} role="radiogroup" aria-label="Category">
+            <div
+              className={`divide-y divide-neutral-100 ${CARD_CLASS}`}
+              role="radiogroup"
+              aria-label="Category"
+            >
               {visible.map((category) => {
                 const isSelected = selectedId === category.id;
                 return (
@@ -270,7 +280,9 @@ export default function SearchPage({
                         aria-checked={isSelected}
                         onClick={() => handleSelect(category.id)}
                         className={`flex-1 text-left text-sm cursor-pointer ${
-                          isSelected ? "font-semibold text-neutral-900" : "text-neutral-800"
+                          isSelected
+                            ? "font-semibold text-neutral-900"
+                            : "text-neutral-800"
                         }`}
                       >
                         {category.name}
@@ -278,7 +290,11 @@ export default function SearchPage({
 
                       {/* Equipment: units needed, shown on the same row */}
                       {isEquipment && isSelected && (
-                        <Stepper value={quantity} onChange={setQuantity} label="quantity" />
+                        <Stepper
+                          value={quantity}
+                          onChange={setQuantity}
+                          label="quantity"
+                        />
                       )}
                     </div>
 
@@ -288,7 +304,11 @@ export default function SearchPage({
                         <span className="text-sm text-neutral-700">
                           Quantity in {category.unit || "units"}
                         </span>
-                        <Stepper value={quantity} onChange={setQuantity} label="quantity" />
+                        <Stepper
+                          value={quantity}
+                          onChange={setQuantity}
+                          label="quantity"
+                        />
                       </div>
                     )}
                   </div>
@@ -298,7 +318,9 @@ export default function SearchPage({
           )}
 
           {/* Location */}
-          <label className={`mt-6 flex items-center justify-between gap-4 px-4 py-4 ${CARD_CLASS}`}>
+          <label
+            className={`mt-6 flex items-center justify-between gap-4 px-4 py-4 ${CARD_CLASS}`}
+          >
             <span className="text-xs text-neutral-500">Location</span>
             <input
               type="text"

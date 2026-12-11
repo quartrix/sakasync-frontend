@@ -134,7 +134,10 @@ export default function ProfilePage({
           General
         </h3>
         <div className={LIST_CLASS}>
-          <MenuRow label="Settings" onClick={() => navigate("/farmer/settings")} />
+          <MenuRow
+            label="Settings"
+            onClick={() => navigate("/farmer/settings")}
+          />
           <MenuRow
             label="Account settings"
             onClick={() => navigate("/farmer/account-settings")}
@@ -150,7 +153,10 @@ export default function ProfilePage({
           Terms and policies
         </h3>
         <div className={LIST_CLASS}>
-          <MenuRow label="Privacy" onClick={() => navigate("/farmer/privacy")} />
+          <MenuRow
+            label="Privacy"
+            onClick={() => navigate("/farmer/privacy")}
+          />
           <MenuRow label="Legal" onClick={() => navigate("/farmer/legal")} />
           <MenuRow label="Log out" onClick={handleLogout} danger />
         </div>

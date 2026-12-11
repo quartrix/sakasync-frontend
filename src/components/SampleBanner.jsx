@@ -8,7 +8,9 @@ export default function SampleBanner({
   if (!USE_SAMPLE_DATA) return null;
 
   return (
-    <p className={`rounded-full bg-[#f4f4f2] px-3 py-1 text-center text-[11px] text-neutral-500 ${className}`}>
+    <p
+      className={`rounded-full bg-[#f4f4f2] px-3 py-1 text-center text-[11px] text-neutral-500 ${className}`}
+    >
       {message}
     </p>
   );

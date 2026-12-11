@@ -10,21 +10,60 @@ import { LoadingState, ErrorState } from "../../components/PageStates";
 // The match results and totals here are fake preview values.
 const SAMPLE_FARMERS = {
   pending: [
-    { id: "f1", fullName: "Maria Santos", registryId: "04-012-001284", registryResult: "Match found", registryMatch: true, submittedAt: "2026-12-16T09:15:00" },
-    { id: "f2", fullName: "Jose Reyes", registryId: "04-012-001307", registryResult: "Not in registry", registryMatch: false, submittedAt: "2026-12-16T08:40:00" },
-    { id: "f3", fullName: "Ana Dela Cruz", registryId: "04-012-001318", registryResult: "Match found", registryMatch: true, submittedAt: "2026-12-15T16:20:00" },
+    {
+      id: "f1",
+      fullName: "Maria Santos",
+      registryId: "04-012-001284",
+      registryResult: "Match found",
+      registryMatch: true,
+      submittedAt: "2026-12-16T09:15:00",
+    },
+    {
+      id: "f2",
+      fullName: "Jose Reyes",
+      registryId: "04-012-001307",
+      registryResult: "Not in registry",
+      registryMatch: false,
+      submittedAt: "2026-12-16T08:40:00",
+    },
+    {
+      id: "f3",
+      fullName: "Ana Dela Cruz",
+      registryId: "04-012-001318",
+      registryResult: "Match found",
+      registryMatch: true,
+      submittedAt: "2026-12-15T16:20:00",
+    },
   ],
   approved: [
-    { id: "f4", fullName: "Pedro Lim", registryId: "04-012-001102", registryResult: "Match found", registryMatch: true, submittedAt: "2026-12-10T10:05:00" },
+    {
+      id: "f4",
+      fullName: "Pedro Lim",
+      registryId: "04-012-001102",
+      registryResult: "Match found",
+      registryMatch: true,
+      submittedAt: "2026-12-10T10:05:00",
+    },
   ],
   rejected: [
-    { id: "f5", fullName: "Carlo Mendoza", registryId: "04-012-000977", registryResult: "Not in registry", registryMatch: false, submittedAt: "2026-12-08T13:30:00" },
+    {
+      id: "f5",
+      fullName: "Carlo Mendoza",
+      registryId: "04-012-000977",
+      registryResult: "Not in registry",
+      registryMatch: false,
+      submittedAt: "2026-12-08T13:30:00",
+    },
   ],
 };
 const SAMPLE_COUNTS = { pending: 6, approved: 1, rejected: 1 };
 
 const TABS = [
-  { key: "pending", label: "Membership review", title: "Awaiting membership review" },
+  {
+    key: "pending",
+    label: "Membership review",
+    title: "Awaiting membership review",
+  },
   { key: "approved", label: "Members", title: "Members" },
   { key: "rejected", label: "Non-members", title: "Non-members" },
 ];
@@ -35,8 +74,14 @@ const EMPTY_RESULT = { farmers: [], total: 0, page: 1, totalPages: 1 };
 const formatSubmitted = (value) => {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  const day = date.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-  const time = date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  const day = date.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+  });
+  const time = date.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+  });
   return `${day} \u00b7 ${time}`;
 };
 
@@ -92,7 +137,8 @@ export default function VerificationsPage({
           if (data?.counts) setCounts(data.counts);
         }
       } catch (err) {
-        if (!cancelled) setError(err?.message || "Failed to load farmer accounts.");
+        if (!cancelled)
+          setError(err?.message || "Failed to load farmer accounts.");
       } finally {
         if (!cancelled) setIsLoading(false);
       }
@@ -109,7 +155,9 @@ export default function VerificationsPage({
   const sampleRows = (SAMPLE_FARMERS[tab] || [])
     .filter((f) => {
       const q = search.toLowerCase();
-      return !q || f.fullName.toLowerCase().includes(q) || f.registryId.includes(q);
+      return (
+        !q || f.fullName.toLowerCase().includes(q) || f.registryId.includes(q)
+      );
     })
     .sort((a, b) =>
       sort === "oldest"
@@ -142,7 +190,9 @@ export default function VerificationsPage({
       render: (f) => (
         <div>
           <p className="text-sm font-semibold text-neutral-900">{f.fullName}</p>
-          <p className="mt-0.5 text-[11px] text-neutral-500">Farmer registration</p>
+          <p className="mt-0.5 text-[11px] text-neutral-500">
+            Farmer registration
+          </p>
         </div>
       ),
     },
@@ -188,7 +238,10 @@ export default function VerificationsPage({
       </p>
 
       {/* Tabs */}
-      <div className="mt-6 flex gap-6 border-b border-neutral-200" role="tablist">
+      <div
+        className="mt-6 flex gap-6 border-b border-neutral-200"
+        role="tablist"
+      >
         {TABS.map((item) => {
           const isActive = tab === item.key;
           const count = item.key === "pending" ? counts.pending : null;

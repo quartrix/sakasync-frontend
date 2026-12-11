@@ -13,10 +13,13 @@ export default function CalendarView({
   const today = parseKey(todayKey());
   const [view, setView] = useState({ year: today.year, month: today.month });
 
-  const monthLabel = new Date(view.year, view.month, 1).toLocaleDateString("en-US", {
-    month: "long",
-    year: "numeric",
-  });
+  const monthLabel = new Date(view.year, view.month, 1).toLocaleDateString(
+    "en-US",
+    {
+      month: "long",
+      year: "numeric",
+    },
+  );
   const leadingBlanks = new Date(view.year, view.month, 1).getDay();
   const daysInMonth = new Date(view.year, view.month + 1, 0).getDate();
   const isCurrentMonth = view.year === today.year && view.month === today.month;
@@ -38,7 +41,9 @@ export default function CalendarView({
         >
           &lsaquo;
         </button>
-        <p className="min-w-36 text-center text-sm font-medium text-neutral-900">{monthLabel}</p>
+        <p className="min-w-36 text-center text-sm font-medium text-neutral-900">
+          {monthLabel}
+        </p>
         <button
           type="button"
           onClick={() => goToMonth(1)}
@@ -51,7 +56,10 @@ export default function CalendarView({
 
       <div className="mt-3 grid grid-cols-7 gap-y-1 text-center">
         {WEEKDAYS.map((day, index) => (
-          <span key={day + index} className="py-1 text-[11px] font-medium text-neutral-700">
+          <span
+            key={day + index}
+            className="py-1 text-[11px] font-medium text-neutral-700"
+          >
             {day}
           </span>
         ))}
@@ -64,10 +72,14 @@ export default function CalendarView({
           const key = toKey(view.year, view.month, index + 1);
           const disabled = isDisabledDay(key);
           const isSelected = key === startDate || key === endDate;
-          const inRange = startDate && endDate && key > startDate && key < endDate;
+          const inRange =
+            startDate && endDate && key > startDate && key < endDate;
 
           return (
-            <div key={key} className={`flex justify-center ${inRange ? "bg-neutral-100" : ""}`}>
+            <div
+              key={key}
+              className={`flex justify-center ${inRange ? "bg-neutral-100" : ""}`}
+            >
               <button
                 type="button"
                 disabled={disabled}

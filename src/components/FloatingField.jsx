@@ -10,7 +10,8 @@ export default function FloatingField({
     <div className={`relative ${className}`}>
       <label
         htmlFor={htmlFor}
-        className={`absolute -top-2 left-3 z-10 px-1 text-[10px] text-neutral-600 ${bg}`}>
+        className={`absolute -top-2 left-3 z-10 px-1 text-[10px] text-neutral-600 ${bg}`}
+      >
         {label}
       </label>
       {children}

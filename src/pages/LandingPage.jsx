@@ -29,9 +29,26 @@ function GardenFallback() {
       <rect width="640" height="360" fill="#d7dadd" />
       <circle cx="125" cy="90" r="34" fill="#f3c95e" />
       <path d="M120 287c55-110 345-119 403 0" fill="#dcefd2" />
-      <path d="M205 278c34-88 202-87 235 0-61 35-174 35-235 0Z" fill="#76513f" />
-      <path d="M320 263v-53m0 15c-19-23-39-21-45-20 5 18 20 31 45 31m0-11c18-22 38-20 45-19-5 18-20 30-45 30" fill="none" stroke="#478a47" strokeLinecap="round" strokeLinejoin="round" strokeWidth="9" />
-      <text x="320" y="330" fill="#4c5155" fontFamily="Arial, sans-serif" fontSize="16" textAnchor="middle">
+      <path
+        d="M205 278c34-88 202-87 235 0-61 35-174 35-235 0Z"
+        fill="#76513f"
+      />
+      <path
+        d="M320 263v-53m0 15c-19-23-39-21-45-20 5 18 20 31 45 31m0-11c18-22 38-20 45-19-5 18-20 30-45 30"
+        fill="none"
+        stroke="#478a47"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="9"
+      />
+      <text
+        x="320"
+        y="330"
+        fill="#4c5155"
+        fontFamily="Arial, sans-serif"
+        fontSize="16"
+        textAnchor="middle"
+      >
         SakaSync garden
       </text>
     </svg>
@@ -67,7 +84,8 @@ export default function LandingPage() {
                 Share equipment. Buy inputs together.
               </h1>
               <p className="mt-7 max-w-152.5 text-[15px] leading-[1.15] font-medium text-[#60605d] sm:mt-10 sm:text-[19px] lg:mt-11">
-                Reserve cooperative machinery and join bulk input orders in one place, whether you are a member or not.
+                Reserve cooperative machinery and join bulk input orders in one
+                place, whether you are a member or not.
               </p>
 
               <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4 lg:mt-15.5">

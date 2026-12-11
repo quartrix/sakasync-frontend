@@ -9,23 +9,38 @@ const base = {
 };
 
 export const BackIcon = ({ className = "h-4.5 w-4.5" }) => (
-  <svg {...base} className={className}><path d="M19 12H5" /><path d="m12 19-7-7 7-7" /></svg>
+  <svg {...base} className={className}>
+    <path d="M19 12H5" />
+    <path d="m12 19-7-7 7-7" />
+  </svg>
 );
 
 export const ChevronRightIcon = ({ className = "h-5 w-5 shrink-0" }) => (
-  <svg {...base} className={className}><path d="m9 18 6-6-6-6" /></svg>
+  <svg {...base} className={className}>
+    <path d="m9 18 6-6-6-6" />
+  </svg>
 );
 
 export const CloseIcon = ({ className = "h-5 w-5" }) => (
-  <svg {...base} className={className}><path d="M6 6l12 12" /><path d="M18 6 6 18" /></svg>
+  <svg {...base} className={className}>
+    <path d="M6 6l12 12" />
+    <path d="M18 6 6 18" />
+  </svg>
 );
 
 export const MenuIcon = ({ className = "h-6 w-6" }) => (
-  <svg {...base} className={className}><path d="M4 7h16" /><path d="M4 12h16" /><path d="M4 17h16" /></svg>
+  <svg {...base} className={className}>
+    <path d="M4 7h16" />
+    <path d="M4 12h16" />
+    <path d="M4 17h16" />
+  </svg>
 );
 
 export const SearchIcon = ({ className = "h-4.5 w-4.5" }) => (
-  <svg {...base} className={className}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+  <svg {...base} className={className}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="m20 20-3.5-3.5" />
+  </svg>
 );
 
 export const HeartIcon = ({ filled = false, className = "h-4 w-4" }) => (

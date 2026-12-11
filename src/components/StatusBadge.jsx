@@ -11,7 +11,9 @@ export default function StatusBadge({ status = "", label }) {
   const tone = TONES[key] || TONES.neutral;
 
   return (
-    <span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-medium ${tone}`}>
+    <span
+      className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-medium ${tone}`}
+    >
       {label || status}
     </span>
   );

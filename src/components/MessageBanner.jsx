@@ -4,7 +4,11 @@ const STYLES = {
   info: "bg-[#f4f4f2] text-neutral-600",
 };
 
-export default function MessageBanner({ type = "info", children, className = "mb-4" }) {
+export default function MessageBanner({
+  type = "info",
+  children,
+  className = "mb-4",
+}) {
   if (!children) return null;
 
   return (

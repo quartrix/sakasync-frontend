@@ -46,7 +46,8 @@ const ATTENTION_LINKS = {
 };
 
 const CARD = "rounded-2xl border border-neutral-200 bg-white p-6";
-const LINK = "text-xs font-medium text-neutral-900 hover:underline underline-offset-2";
+const LINK =
+  "text-xs font-medium text-neutral-900 hover:underline underline-offset-2";
 
 const formatNumber = (value) => Number(value).toLocaleString("en-PH");
 
@@ -67,7 +68,10 @@ function Bar({ percent, color = "bg-[#91f59a]" }) {
       aria-valuenow={width}
       className="h-1.5 w-full rounded-full bg-[#e8e8e5]"
     >
-      <div className={`h-full rounded-full ${color}`} style={{ width: `${width}%` }} />
+      <div
+        className={`h-full rounded-full ${color}`}
+        style={{ width: `${width}%` }}
+      />
     </div>
   );
 }
@@ -92,7 +96,9 @@ export default function AdminDashboardPage({
   onLoadOverview,
 }) {
   // [BACKEND -> FRONTEND] Overview numbers returned by the backend
-  const [overview, setOverview] = useState(USE_SAMPLE_DATA ? SAMPLE_OVERVIEW : null);
+  const [overview, setOverview] = useState(
+    USE_SAMPLE_DATA ? SAMPLE_OVERVIEW : null,
+  );
   const [isLoading, setIsLoading] = useState(
     Boolean(onLoadOverview) && !USE_SAMPLE_DATA,
   );
@@ -122,7 +128,8 @@ export default function AdminDashboardPage({
           setOverview(data || null);
         }
       } catch (err) {
-        if (!cancelled) setError(err?.message || "Failed to load the overview.");
+        if (!cancelled)
+          setError(err?.message || "Failed to load the overview.");
       } finally {
         if (!cancelled) setIsLoading(false);
       }
@@ -190,16 +197,21 @@ export default function AdminDashboardPage({
                 <h2 className="text-base font-semibold text-neutral-900">
                   Equipment utilization
                 </h2>
-                <span className="text-xs font-semibold text-neutral-900">Equipment</span>
+                <span className="text-xs font-semibold text-neutral-900">
+                  Equipment
+                </span>
               </div>
 
               <div className="mt-3 flex items-end justify-between gap-4">
                 <p className="text-[34px] font-medium leading-none text-neutral-900">
-                  {utilization?.percent != null ? `${utilization.percent}%` : "--"}
+                  {utilization?.percent != null
+                    ? `${utilization.percent}%`
+                    : "--"}
                 </p>
                 {hasChange && (
                   <p className="pb-1 text-[11px] text-neutral-600">
-                    {change >= 0 ? "\u2191" : "\u2193"} {Math.abs(change)}% vs last month
+                    {change >= 0 ? "\u2191" : "\u2193"} {Math.abs(change)}% vs
+                    last month
                   </p>
                 )}
               </div>
@@ -209,13 +221,17 @@ export default function AdminDashboardPage({
                   <li key={item.id}>
                     <div className="mb-1.5 flex items-center justify-between text-xs text-neutral-800">
                       <span>{item.name}</span>
-                      <span className="font-semibold tabular-nums">{item.percent}%</span>
+                      <span className="font-semibold tabular-nums">
+                        {item.percent}%
+                      </span>
                     </div>
                     <Bar percent={item.percent} />
                   </li>
                 ))}
                 {(utilization?.items || []).length === 0 && (
-                  <li className="text-xs text-neutral-500">No equipment data yet.</li>
+                  <li className="text-xs text-neutral-500">
+                    No equipment data yet.
+                  </li>
                 )}
               </ul>
 
@@ -249,7 +265,9 @@ export default function AdminDashboardPage({
                   </li>
                 ))}
                 {(attention?.items || []).length === 0 && (
-                  <li className="py-4 text-xs text-neutral-500">Nothing needs review.</li>
+                  <li className="py-4 text-xs text-neutral-500">
+                    Nothing needs review.
+                  </li>
                 )}
               </ul>
             </section>
@@ -271,7 +289,9 @@ export default function AdminDashboardPage({
 
             <section className={`${CARD} flex-1`}>
               <div className="flex items-center justify-between gap-4">
-                <h2 className="text-base font-semibold text-neutral-900">Active pooling</h2>
+                <h2 className="text-base font-semibold text-neutral-900">
+                  Active pooling
+                </h2>
                 <Link to="/admin/pools" className={LINK}>
                   View all &rarr;
                 </Link>
@@ -279,11 +299,13 @@ export default function AdminDashboardPage({
 
               {pool ? (
                 <div className="mt-4">
-                  <p className="text-xs font-semibold text-neutral-900">{pool.name}</p>
+                  <p className="text-xs font-semibold text-neutral-900">
+                    {pool.name}
+                  </p>
                   <div className="mt-3 flex items-center justify-between text-xs text-neutral-700">
                     <span className="tabular-nums">
-                      {formatNumber(pool.currentQuantity)} / {formatNumber(pool.targetQuantity)}{" "}
-                      {pool.unit}
+                      {formatNumber(pool.currentQuantity)} /{" "}
+                      {formatNumber(pool.targetQuantity)} {pool.unit}
                     </span>
                     <span className="font-semibold text-neutral-900">
                       {pool.percent}% filled
@@ -299,7 +321,9 @@ export default function AdminDashboardPage({
                   )}
                 </div>
               ) : (
-                <p className="mt-4 text-xs text-neutral-500">No active pools right now.</p>
+                <p className="mt-4 text-xs text-neutral-500">
+                  No active pools right now.
+                </p>
               )}
             </section>
           </div>

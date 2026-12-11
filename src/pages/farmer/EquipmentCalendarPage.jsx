@@ -57,8 +57,14 @@ const makeSampleQuote = (startDate, endDate, quantity = 1) => {
 };
 
 const STEPS = [
-  { title: "Confirm availability", text: "Check units and your preferred dates." },
-  { title: "Arrange pickup and return", text: "Agree on times with the organizer." },
+  {
+    title: "Confirm availability",
+    text: "Check units and your preferred dates.",
+  },
+  {
+    title: "Arrange pickup and return",
+    text: "Agree on times with the organizer.",
+  },
   { title: "Inspect before use", text: "Check condition and safe operation." },
 ];
 
@@ -158,7 +164,8 @@ export default function EquipmentCalendarPage({
 
   const handleHeroScroll = (e) => {
     const el = e.currentTarget;
-    if (el.clientWidth) setActiveImage(Math.round(el.scrollLeft / el.clientWidth));
+    if (el.clientWidth)
+      setActiveImage(Math.round(el.scrollLeft / el.clientWidth));
   };
 
   const unavailable = new Set(equipment?.unavailableDates || []);
@@ -345,7 +352,9 @@ export default function EquipmentCalendarPage({
                 <button
                   type="button"
                   onClick={handleToggleFavorite}
-                  aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"}
+                  aria-label={
+                    isFavorite ? "Remove from favorites" : "Add to favorites"
+                  }
                   aria-pressed={isFavorite}
                   className={`absolute right-4 top-4 inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/85 hover:bg-white active:scale-95 transition cursor-pointer ${
                     isFavorite ? "text-red-500" : "text-neutral-800"
@@ -381,7 +390,9 @@ export default function EquipmentCalendarPage({
                     {equipment.name}
                   </h1>
                   {equipment.subtitle && (
-                    <p className="mt-2 text-xs text-neutral-600">{equipment.subtitle}</p>
+                    <p className="mt-2 text-xs text-neutral-600">
+                      {equipment.subtitle}
+                    </p>
                   )}
                   <p className="mt-0.5 text-xs text-neutral-600">
                     {[
@@ -418,8 +429,12 @@ export default function EquipmentCalendarPage({
                         {String(index + 1).padStart(2, "0")}
                       </span>
                       <div>
-                        <p className="text-xs font-semibold text-neutral-900">{step.title}</p>
-                        <p className="mt-0.5 text-[11px] text-neutral-600">{step.text}</p>
+                        <p className="text-xs font-semibold text-neutral-900">
+                          {step.title}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-neutral-600">
+                          {step.text}
+                        </p>
                       </div>
                     </li>
                   ))}
@@ -462,7 +477,10 @@ export default function EquipmentCalendarPage({
                   />
 
                   {/* Always rendered so the card doesn't jump when a message appears */}
-                  <StatusLine error={calendarError} className="mt-2 text-center" />
+                  <StatusLine
+                    error={calendarError}
+                    className="mt-2 text-center"
+                  />
 
                   <div className="mt-2 flex items-center justify-end gap-3">
                     <button

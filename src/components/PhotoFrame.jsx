@@ -3,7 +3,12 @@ import { ImageIcon } from "./Icons";
 
 // Photo with a gray placeholder when there is no image or it fails to load.
 // Size and shape come from className, e.g. "h-44 w-full rounded-3xl".
-export default function PhotoFrame({ src, alt = "", className = "", children }) {
+export default function PhotoFrame({
+  src,
+  alt = "",
+  className = "",
+  children,
+}) {
   const [failed, setFailed] = useState(false);
 
   return (

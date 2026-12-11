@@ -398,7 +398,10 @@ export default function App() {
             path="/admin/audit-log"
             element={<AuditLogPage onLoadLog={getAdminAuditLog} />}
           />
-          <Route path="/admin/administration" element={<AdministrationPage />} />
+          <Route
+            path="/admin/administration"
+            element={<AdministrationPage />}
+          />
           {/* Any other /admin/... page shows "Coming soon" until it is built */}
           <Route path="/admin/*" element={<AdminPlaceholderPage />} />
         </Route>

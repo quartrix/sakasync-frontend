@@ -43,10 +43,12 @@ async function refreshSession() {
 
 function saveSession(session) {
   if (!session) return;
-  if (session.access_token) localStorage.setItem(TOKEN_KEY, session.access_token);
+  if (session.access_token)
+    localStorage.setItem(TOKEN_KEY, session.access_token);
   if (session.refresh_token)
     localStorage.setItem(REFRESH_KEY, session.refresh_token);
-  if (session.user) localStorage.setItem(USER_KEY, JSON.stringify(session.user));
+  if (session.user)
+    localStorage.setItem(USER_KEY, JSON.stringify(session.user));
 }
 
 function clearSession() {
@@ -78,7 +80,9 @@ export async function apiRequest(endpoint, options = {}, retried = false) {
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
     ...options,
     headers: {
-      ...(isFormData || !options.body ? {} : { "Content-Type": "application/json" }),
+      ...(isFormData || !options.body
+        ? {}
+        : { "Content-Type": "application/json" }),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options.headers,
     },
@@ -169,14 +173,26 @@ const pct = (part, whole) =>
   whole > 0 ? Math.min(100, Math.round((part / whole) * 100)) : 0;
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const shortCode = (prefix, id) =>
-  `${prefix}-${String(id || "").replace(/-/g, "").slice(0, 6).toUpperCase()}`;
+  `${prefix}-${String(id || "")
+    .replace(/-/g, "")
+    .slice(0, 6)
+    .toUpperCase()}`;
 const titleCase = (s) =>
   String(s || "")
     .replace(/_/g, " ")
     .replace(/\b\w/g, (c) => c.toUpperCase());
 const matchesText = (search, ...values) => {
-  const q = String(search || "").trim().toLowerCase();
-  return !q || values.some((v) => String(v || "").toLowerCase().includes(q));
+  const q = String(search || "")
+    .trim()
+    .toLowerCase();
+  return (
+    !q ||
+    values.some((v) =>
+      String(v || "")
+        .toLowerCase()
+        .includes(q),
+    )
+  );
 };
 
 // The cooperative runs on Philippine time. "YYYY-MM-DD" day keys <-> ISO instants.
@@ -204,7 +220,11 @@ function bookingWindow(startDate, endDate) {
 }
 
 const membershipLabel = (role) =>
-  role === "farmer_member" ? "Member" : role === "coop_admin" ? "Administrator" : "Non-member";
+  role === "farmer_member"
+    ? "Member"
+    : role === "coop_admin"
+      ? "Administrator"
+      : "Non-member";
 
 const STATUS_LABELS = {
   pending: "Pending review",
@@ -332,7 +352,8 @@ export async function getFarmerProfile() {
 export async function updateFarmerAccount(updates) {
   const body = {};
   if (updates.address != null) body.address = updates.address;
-  if (updates.contactNumber != null) body.contact_number = updates.contactNumber;
+  if (updates.contactNumber != null)
+    body.contact_number = updates.contactNumber;
   if (updates.sex != null) body.sex = String(updates.sex).toLowerCase();
   if (updates.birthYear != null) {
     body.birth_year = Number(updates.birthYear);
@@ -580,7 +601,9 @@ export async function getPoolDetail(poolId) {
     remainingQuantity: remaining,
     minOrder: p.min_per_participant ?? 1,
     orderStep: 1,
-    maxOrder: p.max_per_participant ?? Math.max(remaining, p.min_per_participant ?? 1, 1000),
+    maxOrder:
+      p.max_per_participant ??
+      Math.max(remaining, p.min_per_participant ?? 1, 1000),
     organizerName: "Cooperative",
     organizerLocation: "",
     imageUrl: "",
@@ -632,7 +655,9 @@ export async function createPoolRequest(payload) {
     request_type: "new_pool",
     proposed_name: String(payload.name || "").trim(),
     proposed_unit: String(payload.unit || "unit").trim(),
-    ...(payload.quantity ? { requested_quantity: Number(payload.quantity) } : {}),
+    ...(payload.quantity
+      ? { requested_quantity: Number(payload.quantity) }
+      : {}),
     ...(payload.notes ? { notes: payload.notes } : {}),
   });
   return { id: r.id, status: r.status };
@@ -667,13 +692,17 @@ const pendingUsers = async () => {
 };
 
 const countOf = async (endpoint, filters) =>
-  Number((await get(`${endpoint}${toQuery({ ...filters, page_size: 1 })}`))?.total) || 0;
+  Number(
+    (await get(`${endpoint}${toQuery({ ...filters, page_size: 1 })}`))?.total,
+  ) || 0;
 
 // [BACKEND -> FRONTEND] { adminName, badges: { farmers, reservations, pools } }
 export async function getAdminSummary() {
   const [me, farmers, reservations, requests] = await Promise.all([
     get("/api/auth/me"),
-    pendingUsers().then((l) => l.length).catch(() => 0),
+    pendingUsers()
+      .then((l) => l.length)
+      .catch(() => 0),
     countOf("/api/reservations", { status: "pending" }).catch(() => 0),
     get("/api/pools/requests?status=pending")
       .then((d) => itemsOf(d).length)
@@ -697,8 +726,13 @@ async function utilization(days) {
   const from = new Date(to.getTime() - days * 86_400_000);
   const prevFrom = new Date(from.getTime() - days * 86_400_000);
   const q = (a, b) =>
-    get(`/api/reservations/utilization${toQuery({ from: a.toISOString(), to: b.toISOString() })}`);
-  const [now, before] = await Promise.all([q(from, to), q(prevFrom, from).catch(() => null)]);
+    get(
+      `/api/reservations/utilization${toQuery({ from: a.toISOString(), to: b.toISOString() })}`,
+    );
+  const [now, before] = await Promise.all([
+    q(from, to),
+    q(prevFrom, from).catch(() => null),
+  ]);
   const overall = (u) => {
     const items = u?.items || [];
     const booked = items.reduce((s, i) => s + i.booked_unit_hours, 0);
@@ -736,10 +770,16 @@ const poolProgress = (p) => {
 export async function getAdminOverview() {
   const [util, farmers, reservations, requests, pools] = await Promise.all([
     utilization(30).catch(() => ({ percent: 0, changePercent: 0, items: [] })),
-    pendingUsers().then((l) => l.length).catch(() => 0),
+    pendingUsers()
+      .then((l) => l.length)
+      .catch(() => 0),
     countOf("/api/reservations", { status: "pending" }).catch(() => 0),
-    get("/api/pools/requests?status=pending").then((d) => itemsOf(d).length).catch(() => 0),
-    get("/api/pools?status=open&sort=deadline_at&page_size=1").then(itemsOf).catch(() => []),
+    get("/api/pools/requests?status=pending")
+      .then((d) => itemsOf(d).length)
+      .catch(() => 0),
+    get("/api/pools?status=open&sort=deadline_at&page_size=1")
+      .then(itemsOf)
+      .catch(() => []),
   ]);
   const items = [
     { key: "farmers", label: "Farmer verifications", count: farmers },
@@ -776,7 +816,10 @@ const pageStatus = (u) =>
 
 const nonMembers = async () => {
   const [verified, rejected] = await Promise.all([
-    getAll("/api/admin/users", { status: "verified", role: "farmer_nonmember" }),
+    getAll("/api/admin/users", {
+      status: "verified",
+      role: "farmer_nonmember",
+    }),
     getAll("/api/admin/users", { status: "rejected" }),
   ]);
   return [...verified, ...rejected];
@@ -789,15 +832,27 @@ export async function getAdminFarmers(filters = {}) {
   const membersOnly = () =>
     getAll("/api/admin/users", { status: "verified", role: "farmer_member" });
   const [rows, pending, verified, rejected] = await Promise.all([
-    tab === "pending" ? pendingUsers() : tab === "approved" ? membersOnly() : nonMembers(),
-    pendingUsers().then((l) => l.length).catch(() => 0),
-    countOf("/api/admin/users", { status: "verified", role: "farmer_member" }).catch(() => 0),
-    nonMembers().then((l) => l.length).catch(() => 0),
+    tab === "pending"
+      ? pendingUsers()
+      : tab === "approved"
+        ? membersOnly()
+        : nonMembers(),
+    pendingUsers()
+      .then((l) => l.length)
+      .catch(() => 0),
+    countOf("/api/admin/users", {
+      status: "verified",
+      role: "farmer_member",
+    }).catch(() => 0),
+    nonMembers()
+      .then((l) => l.length)
+      .catch(() => 0),
   ]);
   let list = rows
     .filter((u) => u.role !== "coop_admin")
     .filter((u) => matchesText(filters.search, u.full_name, u.farmer_id));
-  if (filters.sort === "name") list.sort((a, b) => a.full_name.localeCompare(b.full_name));
+  if (filters.sort === "name")
+    list.sort((a, b) => a.full_name.localeCompare(b.full_name));
   else if (filters.sort === "newest")
     list.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   const pageData = paginate(list, filters.page, 10);
@@ -893,7 +948,10 @@ export async function getAdminFarmer(farmerId) {
 // [FRONTEND <-> BACKEND] POST /api/admin/users/:id/registry-check
 //   Manual LGU registry check, started by the admin (never automatic). Returns the refreshed application.
 export async function checkAdminFarmerRegistry(farmerId) {
-  await post(`/api/admin/users/${encodeURIComponent(farmerId)}/registry-check`, {});
+  await post(
+    `/api/admin/users/${encodeURIComponent(farmerId)}/registry-check`,
+    {},
+  );
   return getAdminFarmer(farmerId);
 }
 
@@ -924,7 +982,9 @@ export async function decideAdminFarmer(payload) {
   } else {
     if (unreviewed) {
       if (remarks.length < 3)
-        throw new Error("Please add a reason (at least 3 characters) before rejecting.");
+        throw new Error(
+          "Please add a reason (at least 3 characters) before rejecting.",
+        );
       await post(`/api/admin/users/${encodeURIComponent(id)}/verification`, {
         decision: "reject",
         remarks,
@@ -933,7 +993,9 @@ export async function decideAdminFarmer(payload) {
     status = "rejected";
   }
 
-  const next = (await pendingUsers().catch(() => [])).find((x) => x.user_id !== id);
+  const next = (await pendingUsers().catch(() => [])).find(
+    (x) => x.user_id !== id,
+  );
   return { status, nextId: next?.user_id || null };
 }
 
@@ -1004,7 +1066,9 @@ export async function getAdminEquipmentRecord(equipmentId) {
   const id = encodeURIComponent(equipmentId);
   const [e, maint] = await Promise.all([
     get(`/api/equipment/${id}`),
-    get(`/api/equipment/${id}/maintenance?page_size=20`).then(itemsOf).catch(() => []),
+    get(`/api/equipment/${id}/maintenance?page_size=20`)
+      .then(itemsOf)
+      .catch(() => []),
   ]);
   const done = maint.filter((m) => m.status === "completed");
   const upcoming = maint.filter((m) => m.status === "scheduled");
@@ -1019,9 +1083,13 @@ export async function getAdminEquipmentRecord(equipmentId) {
     quantity: e.quantity,
     isAvailable: e.availability_status === "available",
     maintenanceStatus:
-      e.maintenance_status === "under_maintenance" ? "maintenance" : "operational",
+      e.maintenance_status === "under_maintenance"
+        ? "maintenance"
+        : "operational",
     lastServiced: done[0]?.downtime_end ? toDayKey(done[0].downtime_end) : "",
-    nextServiceDue: upcoming[0]?.downtime_start ? toDayKey(upcoming[0].downtime_start) : "",
+    nextServiceDue: upcoming[0]?.downtime_start
+      ? toDayKey(upcoming[0].downtime_start)
+      : "",
     adminNote: "",
     description: e.description || "",
     imageUrl: "",
@@ -1040,9 +1108,12 @@ export async function createAdminEquipment(payload) {
     name: f.get("name"),
     category: f.get("categoryId"),
     rental_rate: member,
-    ...(nonMember != null && nonMember >= member ? { market_rate: nonMember } : {}),
+    ...(nonMember != null && nonMember >= member
+      ? { market_rate: nonMember }
+      : {}),
     quantity: formNumber(f, "quantity") ?? 1,
-    availability_status: f.get("isAvailable") === "false" ? "unavailable" : "available",
+    availability_status:
+      f.get("isAvailable") === "false" ? "unavailable" : "available",
     ...(f.get("description") ? { description: f.get("description") } : {}),
   });
   await scheduleMaintenanceIfAsked(e.id, f);
@@ -1056,7 +1127,10 @@ async function scheduleMaintenanceIfAsked(id, f) {
     : new Date(Date.now() + 60_000);
   await post(`/api/equipment/${encodeURIComponent(id)}/maintenance`, {
     maintenance_type: "preventive",
-    downtime_start: (start < new Date() ? new Date(Date.now() + 60_000) : start).toISOString(),
+    downtime_start: (start < new Date()
+      ? new Date(Date.now() + 60_000)
+      : start
+    ).toISOString(),
     status: "scheduled",
     ...(f.get("adminNote") ? { description: f.get("adminNote") } : {}),
   }).catch(() => {});
@@ -1070,13 +1144,19 @@ export async function updateAdminEquipment(payload) {
   const member = formNumber(f, "memberRate");
   const nonMember = formNumber(f, "nonMemberRate");
   const info = {};
-  if (f.get("name") && f.get("name") !== current.name) info.name = f.get("name");
+  if (f.get("name") && f.get("name") !== current.name)
+    info.name = f.get("name");
   if (f.get("categoryId") && f.get("categoryId") !== current.category)
     info.category = f.get("categoryId");
   if ((f.get("description") || "") !== (current.description || ""))
     info.description = f.get("description");
-  if (member != null && member !== current.rental_rate) info.rental_rate = member;
-  if (nonMember != null && nonMember >= (member ?? current.rental_rate) && nonMember !== current.market_rate)
+  if (member != null && member !== current.rental_rate)
+    info.rental_rate = member;
+  if (
+    nonMember != null &&
+    nonMember >= (member ?? current.rental_rate) &&
+    nonMember !== current.market_rate
+  )
     info.market_rate = nonMember;
   if (Object.keys(info).length) await patch(`/api/equipment/${id}`, info);
 
@@ -1084,9 +1164,12 @@ export async function updateAdminEquipment(payload) {
   if (quantity != null && quantity !== current.quantity)
     await patch(`/api/equipment/${id}/quantity`, { quantity });
 
-  const availability = f.get("isAvailable") === "false" ? "unavailable" : "available";
+  const availability =
+    f.get("isAvailable") === "false" ? "unavailable" : "available";
   if (availability !== current.availability_status)
-    await patch(`/api/equipment/${id}/availability`, { availability_status: availability });
+    await patch(`/api/equipment/${id}/availability`, {
+      availability_status: availability,
+    });
 
   if (current.maintenance_status === "operational")
     await scheduleMaintenanceIfAsked(payload.equipmentId, f);
@@ -1116,13 +1199,18 @@ const toAdminReservationRow = (r) => ({
 // [FRONTEND <-> BACKEND] GET /api/reservations (the cooperative's)
 export async function getAdminReservations(filters = {}) {
   const tab = filters.status || "review";
-  const status = tab === "review" ? "pending" : tab === "approved" ? "approved" : undefined;
+  const status =
+    tab === "review" ? "pending" : tab === "approved" ? "approved" : undefined;
   const [data, review, approved, all, recent] = await Promise.all([
-    get(`/api/reservations${toQuery({ status, sort: "-created_at", page: filters.page || 1, page_size: 10 })}`),
+    get(
+      `/api/reservations${toQuery({ status, sort: "-created_at", page: filters.page || 1, page_size: 10 })}`,
+    ),
     countOf("/api/reservations", { status: "pending" }).catch(() => 0),
     countOf("/api/reservations", { status: "approved" }).catch(() => 0),
     countOf("/api/reservations", {}).catch(() => 0),
-    get("/api/reservations?sort=-created_at&page_size=5").then(itemsOf).catch(() => []),
+    get("/api/reservations?sort=-created_at&page_size=5")
+      .then(itemsOf)
+      .catch(() => []),
   ]);
   const total = Number(data?.total) || 0;
   return {
@@ -1135,7 +1223,10 @@ export async function getAdminReservations(filters = {}) {
       id: r.id,
       requesterName: r.user?.full_name || "Farmer",
       equipmentName: r.equipment?.name || "Equipment",
-      dateLabel: new Date(r.created_at).toLocaleDateString("en-PH", { month: "short", day: "numeric" }),
+      dateLabel: new Date(r.created_at).toLocaleDateString("en-PH", {
+        month: "short",
+        day: "numeric",
+      }),
       requestCode: shortCode("RES", r.id),
       statusLabel: STATUS_LABELS[r.status] || titleCase(r.status),
     })),
@@ -1153,20 +1244,32 @@ export async function getAdminReservation(reservationId) {
   } catch {
     /* indicative only */
   }
-  let requester = { fullName: r.user?.full_name || "Farmer", address: "", submittedAt: r.created_at };
+  let requester = {
+    fullName: r.user?.full_name || "Farmer",
+    address: "",
+    submittedAt: r.created_at,
+  };
   try {
     const u = await get(`/api/admin/users/${encodeURIComponent(r.user?.id)}`);
-    requester = { fullName: u.full_name, address: u.address || "", submittedAt: r.created_at };
+    requester = {
+      fullName: u.full_name,
+      address: u.address || "",
+      submittedAt: r.created_at,
+    };
   } catch {
     /* name from the reservation is enough */
   }
-  const queue = await get("/api/reservations?status=pending&sort=created_at&page_size=50")
+  const queue = await get(
+    "/api/reservations?status=pending&sort=created_at&page_size=50",
+  )
     .then(itemsOf)
     .catch(() => []);
   const next = queue.find((x) => x.id !== r.id);
   // While pending, this reservation already holds its units, so add them back for the check
   const free =
-    cal == null ? null : cal.units_available + (r.status === "pending" ? r.quantity : 0);
+    cal == null
+      ? null
+      : cal.units_available + (r.status === "pending" ? r.quantity : 0);
   const unit = r.rate_unit === "per_hour" ? "hour" : "day";
   return {
     id: r.id,
@@ -1175,19 +1278,33 @@ export async function getAdminReservation(reservationId) {
     equipmentName: r.equipment?.name || "Equipment",
     equipmentRecordId: shortCode("EQ", r.equipment_id),
     availabilityNote:
-      free == null ? "" : `${Math.max(0, free)} of ${cal.quantity} units free for these dates`,
+      free == null
+        ? ""
+        : `${Math.max(0, free)} of ${cal.quantity} units free for these dates`,
     startDate: r.start_at,
     endDate: r.end_at,
     durationDays: r.billable_units,
     rateLabel: `${r.pricing_type === "member" ? "Member" : "Non-member"} rate per ${unit}`,
     ratePerDay: r.applied_rate,
     totalPrice: r.total_amount,
-    requester: { ...requester, membershipLabel: r.pricing_type === "member" ? "Member" : "Non-member" },
+    requester: {
+      ...requester,
+      membershipLabel: r.pricing_type === "member" ? "Member" : "Non-member",
+    },
     checksTitle: "Booking checks",
     checks: [
-      { label: "Equipment is available for these dates", passed: free == null ? true : free >= r.quantity },
-      { label: "Not under maintenance", passed: !cal || cal.units_in_maintenance < cal.quantity },
-      { label: "Dates are in the future", passed: new Date(r.start_at) > new Date() },
+      {
+        label: "Equipment is available for these dates",
+        passed: free == null ? true : free >= r.quantity,
+      },
+      {
+        label: "Not under maintenance",
+        passed: !cal || cal.units_in_maintenance < cal.quantity,
+      },
+      {
+        label: "Dates are in the future",
+        passed: new Date(r.start_at) > new Date(),
+      },
     ],
     queue: { nextId: next?.id || null },
     decision:
@@ -1206,10 +1323,17 @@ export async function decideAdminReservation(payload) {
   const id = encodeURIComponent(payload.reservationId);
   const r =
     payload.decision === "approve"
-      ? await post(`/api/reservations/${id}/approve`, payload.note ? { remarks: payload.note } : {})
-      : await post(`/api/reservations/${id}/reject`, { reason: payload.note || "Not approved" });
+      ? await post(
+          `/api/reservations/${id}/approve`,
+          payload.note ? { remarks: payload.note } : {},
+        )
+      : await post(`/api/reservations/${id}/reject`, {
+          reason: payload.note || "Not approved",
+        });
   const next = (
-    await get("/api/reservations?status=pending&sort=created_at&page_size=5").then(itemsOf).catch(() => [])
+    await get("/api/reservations?status=pending&sort=created_at&page_size=5")
+      .then(itemsOf)
+      .catch(() => [])
   ).find((x) => x.id !== payload.reservationId);
   return { status: r?.status, nextId: next?.id || null };
 }
@@ -1223,7 +1347,9 @@ export async function getAdminPoolRequests(filters = {}) {
   all.forEach((r) => {
     if (r.status in counts) counts[r.status] += 1;
   });
-  const list = all.filter((r) => !filters.status || r.status === filters.status);
+  const list = all.filter(
+    (r) => !filters.status || r.status === filters.status,
+  );
   return {
     requests: list.map((r) => ({
       id: r.id,
@@ -1237,7 +1363,10 @@ export async function getAdminPoolRequests(filters = {}) {
       membershipLabel: "Member",
       details: [
         r.proposed_unit && { label: "Unit", value: r.proposed_unit },
-        r.requested_quantity != null && { label: "Quantity", value: String(r.requested_quantity) },
+        r.requested_quantity != null && {
+          label: "Quantity",
+          value: String(r.requested_quantity),
+        },
         r.notes && { label: "Notes", value: r.notes },
         r.review_remarks && { label: "Review note", value: r.review_remarks },
       ].filter(Boolean),
@@ -1257,7 +1386,9 @@ export async function decideAdminPoolRequest(payload) {
       throw new Error(
         "Accepting needs the pool terms (deadline, minimum order, price). Create the pool with those terms first.",
       );
-    const r = await post(`/api/pools/requests/${id}/accept`, { pool: payload.pool });
+    const r = await post(`/api/pools/requests/${id}/accept`, {
+      pool: payload.pool,
+    });
     return { status: r?.status || "accepted" };
   }
   const r = await post(`/api/pools/requests/${id}/reject`, {
@@ -1273,7 +1404,11 @@ const POOL_STEPS = ["open", "closed", "received", "distributed", "completed"];
 export async function getAdminMonitoring(filters = {}) {
   const period = periodOf(filters.period);
   const [util, equipment, pools] = await Promise.all([
-    utilization(period.days).catch(() => ({ percent: 0, changePercent: 0, items: [] })),
+    utilization(period.days).catch(() => ({
+      percent: 0,
+      changePercent: 0,
+      items: [],
+    })),
     getAll("/api/equipment", {}).catch(() => []),
     getAll("/api/pools", { sort: "-created_at" }, 3).catch(() => []),
   ]);
@@ -1306,14 +1441,22 @@ export async function getAdminMonitoring(filters = {}) {
           name: p.product?.name,
           orderCode: shortCode("POOL", p.id),
           statusLabel: titleCase(p.status),
-          quantityLabel: `${p.accumulated_quantity} / ${target} ${p.product?.unit || ""}`.trim(),
-          quantityNote: p.threshold_reached ? "Minimum reached" : `${p.remaining_to_minimum} to minimum`,
-          timelineLabel: new Date(p.deadline_at).toLocaleDateString("en-PH", { month: "short", day: "numeric" }),
+          quantityLabel:
+            `${p.accumulated_quantity} / ${target} ${p.product?.unit || ""}`.trim(),
+          quantityNote: p.threshold_reached
+            ? "Minimum reached"
+            : `${p.remaining_to_minimum} to minimum`,
+          timelineLabel: new Date(p.deadline_at).toLocaleDateString("en-PH", {
+            month: "short",
+            day: "numeric",
+          }),
           timelineNote: p.status === "open" ? "Closes" : "Deadline",
-          steps: ["Open", "Closed", "Received", "Distributed", "Completed"].map((label, i) => ({
-            label,
-            done: reached >= i,
-          })),
+          steps: ["Open", "Closed", "Received", "Distributed", "Completed"].map(
+            (label, i) => ({
+              label,
+              done: reached >= i,
+            }),
+          ),
         };
       }),
     },
@@ -1324,29 +1467,73 @@ export async function getAdminReports(filters = {}) {
   const period = periodOf(filters.period);
   const from = new Date(Date.now() - period.days * 86_400_000);
   const [util, reservations, pools, members] = await Promise.all([
-    utilization(period.days).catch(() => ({ percent: 0, changePercent: 0, items: [] })),
-    getAll("/api/reservations", { from: from.toISOString(), to: new Date().toISOString() }).catch(() => []),
+    utilization(period.days).catch(() => ({
+      percent: 0,
+      changePercent: 0,
+      items: [],
+    })),
+    getAll("/api/reservations", {
+      from: from.toISOString(),
+      to: new Date().toISOString(),
+    }).catch(() => []),
     getAll("/api/pools", {}, 3).catch(() => []),
     countOf("/api/admin/users", { status: "verified" }).catch(() => 0),
   ]);
-  const counted = reservations.filter((r) => ["approved", "completed"].includes(r.status));
+  const counted = reservations.filter((r) =>
+    ["approved", "completed"].includes(r.status),
+  );
   const revenue = round2(counted.reduce((s, r) => s + (r.amount_paid || 0), 0));
   const billed = round2(counted.reduce((s, r) => s + (r.total_amount || 0), 0));
   const months = [];
   for (let i = 5; i >= 0; i -= 1) {
     const d = new Date();
     d.setMonth(d.getMonth() - i);
-    months.push({ label: d.toLocaleDateString("en-PH", { month: "short" }), percent: 0 });
+    months.push({
+      label: d.toLocaleDateString("en-PH", { month: "short" }),
+      percent: 0,
+    });
   }
   months[months.length - 1].percent = util.percent;
   return {
     periods: PERIODS.map(({ key, label }) => ({ key, label })),
     period: period.key,
     cards: [
-      { key: "revenue", label: "Payments recorded", value: revenue, format: "currency", change: null, changeUnit: "", changeLabel: "" },
-      { key: "reservations", label: "Reservations", value: counted.length, format: "number", change: null, changeUnit: "", changeLabel: "" },
-      { key: "pools", label: "Pools", value: pools.length, format: "number", change: null, changeUnit: "", changeLabel: "" },
-      { key: "farmers", label: "Verified farmers", value: members, format: "number", change: null, changeUnit: "", changeLabel: "" },
+      {
+        key: "revenue",
+        label: "Payments recorded",
+        value: revenue,
+        format: "currency",
+        change: null,
+        changeUnit: "",
+        changeLabel: "",
+      },
+      {
+        key: "reservations",
+        label: "Reservations",
+        value: counted.length,
+        format: "number",
+        change: null,
+        changeUnit: "",
+        changeLabel: "",
+      },
+      {
+        key: "pools",
+        label: "Pools",
+        value: pools.length,
+        format: "number",
+        change: null,
+        changeUnit: "",
+        changeLabel: "",
+      },
+      {
+        key: "farmers",
+        label: "Verified farmers",
+        value: members,
+        format: "number",
+        change: null,
+        changeUnit: "",
+        changeLabel: "",
+      },
     ],
     utilization: {
       percent: util.percent,
@@ -1358,8 +1545,14 @@ export async function getAdminReports(filters = {}) {
       rows: [
         { label: "Amount billed", value: billed },
         { label: "Outstanding balance", value: round2(billed - revenue) },
-        { label: "Pending reservations", value: reservations.filter((r) => r.status === "pending").length },
-        { label: "Open pools", value: pools.filter((p) => p.status === "open").length },
+        {
+          label: "Pending reservations",
+          value: reservations.filter((r) => r.status === "pending").length,
+        },
+        {
+          label: "Open pools",
+          value: pools.filter((p) => p.status === "open").length,
+        },
       ],
     },
     updatedAt: new Date().toISOString(),
@@ -1386,22 +1579,45 @@ export async function downloadAdminReport(filters = {}) {
 export async function getAdminAuditLog(filters = {}) {
   const all = await getAll("/api/admin/audit-logs", {}, 5);
   const list = all
-    .filter((x) => !filters.type || x.record_type === filters.type || x.service?.startsWith(filters.type))
+    .filter(
+      (x) =>
+        !filters.type ||
+        x.record_type === filters.type ||
+        x.service?.startsWith(filters.type),
+    )
     .filter((x) => !filters.date || toDayKey(x.created_at) === filters.date)
     .filter((x) => !filters.adminId || x.actor_user_id === filters.adminId)
-    .filter((x) => matchesText(filters.search, x.action, x.record_type, x.record_id));
+    .filter((x) =>
+      matchesText(filters.search, x.action, x.record_type, x.record_id),
+    );
   const pageData = paginate(list, filters.page, 15);
-  const admins = [...new Set(all.filter((x) => x.actor_role === "coop_admin").map((x) => x.actor_user_id))];
+  const admins = [
+    ...new Set(
+      all
+        .filter((x) => x.actor_role === "coop_admin")
+        .map((x) => x.actor_user_id),
+    ),
+  ];
   return {
     entries: pageData.rows.map((x) => ({
       id: x.id,
       type: x.record_type,
       occurredAt: x.created_at,
       action: titleCase(String(x.action || "").replace(/\./g, " ")),
-      recordCode: x.record_id ? shortCode(String(x.record_type || "REC").slice(0, 3).toUpperCase(), x.record_id) : "",
+      recordCode: x.record_id
+        ? shortCode(
+            String(x.record_type || "REC")
+              .slice(0, 3)
+              .toUpperCase(),
+            x.record_id,
+          )
+        : "",
       recordName: titleCase(x.record_type),
       details: x.details ? JSON.stringify(x.details) : x.outcome || "",
-      adminName: x.actor_user_id === currentUser()?.user_id ? "You" : titleCase(x.actor_role || "system"),
+      adminName:
+        x.actor_user_id === currentUser()?.user_id
+          ? "You"
+          : titleCase(x.actor_role || "system"),
       adminRole: titleCase(x.actor_role || "system"),
     })),
     total: pageData.total,
