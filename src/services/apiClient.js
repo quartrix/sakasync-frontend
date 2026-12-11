@@ -760,18 +760,39 @@ const MATCH_LABEL = {
   partial_match: "Partial match",
   no_match: "Not in registry",
 };
-const TAB_STATUS = { approved: "verified", rejected: "rejected" };
+// The admin screens are about MEMBERSHIP. Page status <- backend account status + role:
+//   "pending"  = registration not reviewed yet, OR verified non-member (can still be made a member)
+//   "approved" = verified member        "rejected" = registration rejected
+const UNREVIEWED = ["pending_verification", "needs_review"];
+const pageStatus = (u) =>
+  UNREVIEWED.includes(u.account_status) ||
+  (u.account_status === "verified" && u.role === "farmer_nonmember")
+    ? "pending"
+    : u.account_status === "verified" && u.role === "farmer_member"
+      ? "approved"
+      : u.account_status === "rejected"
+        ? "rejected"
+        : u.account_status;
 
-// [FRONTEND <-> BACKEND] GET /api/admin/users?status=&q=
+const nonMembers = async () => {
+  const [verified, rejected] = await Promise.all([
+    getAll("/api/admin/users", { status: "verified", role: "farmer_nonmember" }),
+    getAll("/api/admin/users", { status: "rejected" }),
+  ]);
+  return [...verified, ...rejected];
+};
+
+// [FRONTEND <-> BACKEND] GET /api/admin/users?status=&role=&q=
+//   tabs: pending = awaiting review, approved = members, rejected = non-members
 export async function getAdminFarmers(filters = {}) {
   const tab = filters.status || "pending";
+  const membersOnly = () =>
+    getAll("/api/admin/users", { status: "verified", role: "farmer_member" });
   const [rows, pending, verified, rejected] = await Promise.all([
-    tab === "pending"
-      ? pendingUsers()
-      : getAll("/api/admin/users", { status: TAB_STATUS[tab] || tab }),
+    tab === "pending" ? pendingUsers() : tab === "approved" ? membersOnly() : nonMembers(),
     pendingUsers().then((l) => l.length).catch(() => 0),
-    countOf("/api/admin/users", { status: "verified" }).catch(() => 0),
-    countOf("/api/admin/users", { status: "rejected" }).catch(() => 0),
+    countOf("/api/admin/users", { status: "verified", role: "farmer_member" }).catch(() => 0),
+    nonMembers().then((l) => l.length).catch(() => 0),
   ]);
   let list = rows
     .filter((u) => u.role !== "coop_admin")
@@ -788,7 +809,7 @@ export async function getAdminFarmers(filters = {}) {
       registryResult: MATCH_LABEL[u.match_result] || "Not checked",
       registryMatch: u.match_result === "match",
       submittedAt: u.created_at,
-      status: u.account_status,
+      status: pageStatus(u),
     })),
     total: pageData.total,
     page: pageData.page,
@@ -815,14 +836,15 @@ export async function getAdminFarmer(farmerId) {
   });
   const position = queue.findIndex((x) => x.user_id === u.user_id);
   const next = queue.find((x, i) => i > position && x.user_id !== u.user_id);
-  const decided = !["pending_verification", "needs_review"].includes(u.account_status);
+  const status = pageStatus(u);
+  const decided = status !== "pending";
   return {
     id: u.user_id,
     fullName: u.full_name,
     applicationId: u.farmer_id,
     address: u.address,
     submittedAt: u.created_at,
-    status: u.account_status,
+    status,
     registryCheck: {
       matched: u.match_result === "match",
       title: MATCH_LABEL[u.match_result] || "Registry not checked yet",
@@ -857,19 +879,44 @@ export async function getAdminFarmer(farmerId) {
   };
 }
 
-// [FRONTEND -> BACKEND] POST /api/admin/users/:id/verification  { decision: verify | reject, remarks }
+// "Approve as member": verify the registration if it is not yet verified
+//   (POST /api/admin/users/:id/verification { decision: "verify" }), then make the farmer a
+//   member of the admin's cooperative (POST /api/admin/memberships { user_id }).
+// "Reject": an unreviewed registration is rejected ({ decision: "reject", remarks });
+//   an already-verified non-member simply stays a non-member (nothing to save).
 export async function decideAdminFarmer(payload) {
-  const r = await post(
-    `/api/admin/users/${encodeURIComponent(payload.farmerId)}/verification`,
-    {
-      decision: payload.decision === "approve" ? "verify" : "reject",
-      ...(payload.note ? { remarks: payload.note } : {}),
-    },
-  );
-  const next = (await pendingUsers().catch(() => [])).find(
-    (x) => x.user_id !== payload.farmerId,
-  );
-  return { status: r?.account_status, nextId: next?.user_id || null };
+  const id = payload.farmerId;
+  const u = await get(`/api/admin/users/${encodeURIComponent(id)}`);
+  const unreviewed = UNREVIEWED.includes(u.account_status);
+  const remarks = String(payload.note || "").trim();
+  let status;
+
+  if (payload.decision === "approve") {
+    if (unreviewed)
+      await post(`/api/admin/users/${encodeURIComponent(id)}/verification`, {
+        decision: "verify",
+        ...(remarks ? { remarks } : {}),
+      });
+    if (u.role !== "farmer_member")
+      await post("/api/admin/memberships", {
+        user_id: id,
+        ...(remarks ? { remarks } : {}),
+      });
+    status = "approved";
+  } else {
+    if (unreviewed) {
+      if (remarks.length < 3)
+        throw new Error("Please add a reason (at least 3 characters) before rejecting.");
+      await post(`/api/admin/users/${encodeURIComponent(id)}/verification`, {
+        decision: "reject",
+        remarks,
+      });
+    }
+    status = "rejected";
+  }
+
+  const next = (await pendingUsers().catch(() => [])).find((x) => x.user_id !== id);
+  return { status, nextId: next?.user_id || null };
 }
 
 // --- Equipment ---
