@@ -238,6 +238,7 @@ export default function App() {
               <EquipmentFormPage
                 onLoadOptions={getAdminEquipmentOptions}
                 onCreate={createAdminEquipment}
+                onUpdate={updateAdminEquipment}
               />
             }
           />

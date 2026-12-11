@@ -107,6 +107,8 @@ export default function EquipmentFormPage({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSlow, setIsSlow] = useState(false);
   const [formError, setFormError] = useState("");
+  // Set when a new record was saved but its photo was not: saving again must update it
+  const [createdId, setCreatedId] = useState("");
 
   const goToList = () => navigate("/admin/equipment");
 
@@ -210,7 +212,7 @@ export default function EquipmentFormPage({
       return;
     }
 
-    const save = isEdit ? onUpdate : onCreate;
+    const save = isEdit || createdId ? onUpdate : onCreate;
     if (!save) {
       setFormError("Saving is not connected to the server yet.");
       return;
@@ -237,9 +239,10 @@ export default function EquipmentFormPage({
     const slowTimer = setTimeout(() => setIsSlow(true), 4000);
 
     try {
-      await save({ equipmentId, formData });
+      await save({ equipmentId: equipmentId || createdId, formData });
       goToList();
     } catch (err) {
+      if (err?.createdId) setCreatedId(err.createdId);
       setFormError(
         friendlyError(err, "Could not save the equipment. Please try again."),
       );

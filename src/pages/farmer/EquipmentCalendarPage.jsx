@@ -8,6 +8,7 @@ import StatusLine from "../../components/StatusLine";
 import CalendarView from "../../components/CalendarView";
 import useAccountStatus from "../../hooks/useAccountStatus";
 import { VerifiedOnlyNote } from "../../components/VerificationNotice";
+import PhotoFrame from "../../components/PhotoFrame";
 import { HeartIcon, ImageIcon } from "../../components/Icons";
 import {
   LoadingState,
@@ -338,11 +339,11 @@ export default function EquipmentCalendarPage({
                 >
                   {images.length > 0 ? (
                     images.map((src, index) => (
-                      <img
+                      <PhotoFrame
                         key={src + index}
                         src={src}
                         alt={`${equipment.name} photo ${index + 1}`}
-                        className="h-full w-full shrink-0 snap-center object-cover"
+                        className="h-full w-full shrink-0 snap-center"
                       />
                     ))
                   ) : (

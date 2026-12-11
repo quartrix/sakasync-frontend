@@ -52,6 +52,7 @@ function saveSession(session) {
 }
 
 function clearSession() {
+  photoCache.clear();
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(REFRESH_KEY);
   localStorage.removeItem(USER_KEY);
@@ -72,13 +73,14 @@ function firstDetail(body) {
     : "";
 }
 
-// Sends a request to the gateway and returns the envelope's `data`.
+// Sends a request to the gateway and returns the envelope's `data` (or the raw file with `asBlob`).
 export async function apiRequest(endpoint, options = {}, retried = false) {
+  const { asBlob, ...init } = options;
   const token = localStorage.getItem(TOKEN_KEY);
   const isFormData = options.body instanceof FormData;
 
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    ...options,
+    ...init,
     headers: {
       ...(isFormData || !options.body
         ? {}
@@ -87,6 +89,8 @@ export async function apiRequest(endpoint, options = {}, retried = false) {
       ...options.headers,
     },
   });
+
+  if (asBlob && response.ok) return response.blob();
 
   const body = await response.json().catch(() => ({}));
 
@@ -126,6 +130,62 @@ const post = (endpoint, data, headers) =>
   });
 const patch = (endpoint, data) =>
   apiRequest(endpoint, { method: "PATCH", body: JSON.stringify(data) });
+
+// ---------- Equipment photos ----------
+
+// Photos need the access token, which a plain <img src> cannot send. Pages get this path as
+// imageUrl and <PhotoFrame> turns it into something the browser can show.
+const photoPath = (e) =>
+  e.photo_updated_at
+    ? `/api/equipment/${encodeURIComponent(e.id)}/photo?v=${encodeURIComponent(e.photo_updated_at)}`
+    : "";
+
+const photoCache = new Map(); // path -> promise of an object URL; the ?v= changes with the photo
+
+export function loadPhoto(path) {
+  if (!photoCache.has(path)) {
+    const loading = apiRequest(path, { asBlob: true }).then((blob) =>
+      URL.createObjectURL(blob),
+    );
+    loading.catch(() => photoCache.delete(path)); // allow a later retry
+    photoCache.set(path, loading);
+  }
+  return photoCache.get(path);
+}
+
+// Phone photos are several MB: shrink to a web-sized JPG before uploading
+async function shrinkPhoto(file, maxSide = 1280) {
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    throw new Error(
+      "This photo could not be read. Please choose a JPG, PNG, or WebP image.",
+    );
+  }
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#fff"; // JPG has no transparency
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const blob = await new Promise((resolve) =>
+    canvas.toBlob(resolve, "image/jpeg", 0.82),
+  );
+  if (!blob) throw new Error("This photo could not be processed.");
+  return blob;
+}
+
+// [FRONTEND -> BACKEND] PUT /api/equipment/:id/photo (raw image body)
+const uploadPhoto = (id, blob) =>
+  apiRequest(`/api/equipment/${encodeURIComponent(id)}/photo`, {
+    method: "PUT",
+    body: blob,
+    headers: { "Content-Type": blob.type },
+  });
 
 // ---------- Helpers ----------
 
@@ -462,7 +522,7 @@ const toEquipmentCard = (e) => ({
   pricePerDay: e.price?.rate ?? e.rental_rate ?? null,
   rateUnit: e.rate_unit,
   rating: null,
-  imageUrl: "",
+  imageUrl: photoPath(e),
   isFavorite: false,
   isBookable: e.is_bookable,
 });
@@ -543,7 +603,7 @@ export async function getEquipmentDetail(equipmentId) {
     organizerName: e.cooperative_name || "Cooperative",
     organizerLocation: e.location || "",
     about: e.description || "",
-    imageUrls: [],
+    imageUrls: e.photo_updated_at ? [photoPath(e)] : [],
     isFavorite: false,
     isBookable: e.is_bookable,
     unavailableDates,
@@ -1095,7 +1155,7 @@ export async function getAdminEquipment(filters = {}) {
         statusLabel: EQUIPMENT_STATUS_LABEL[status],
         memberRate: e.rental_rate,
         serviceNote: `${e.quantity} unit${e.quantity === 1 ? "" : "s"} · ${titleCase(e.condition)}`,
-        imageUrl: "",
+        imageUrl: photoPath(e),
       };
     }),
     total: pageData.total,
@@ -1151,16 +1211,18 @@ export async function getAdminEquipmentRecord(equipmentId) {
       : "",
     adminNote: "",
     description: e.description || "",
-    imageUrl: "",
+    imageUrl: photoPath(e),
   };
 }
 
 const formNumber = (f, key) =>
   f.get(key) === null || f.get(key) === "" ? undefined : Number(f.get(key));
 
-// [FRONTEND -> BACKEND] POST /api/equipment (JSON; photos are not stored by the backend yet)
+// [FRONTEND -> BACKEND] POST /api/equipment (JSON), then PUT /:id/photo when one was chosen
 export async function createAdminEquipment(payload) {
   const f = payload.formData;
+  // Read the photo first, so an unusable file is reported before anything is saved
+  const photo = f.get("photo") ? await shrinkPhoto(f.get("photo")) : null;
   const member = formNumber(f, "memberRate");
   const nonMember = formNumber(f, "nonMemberRate");
   const e = await post("/api/equipment", {
@@ -1176,6 +1238,18 @@ export async function createAdminEquipment(payload) {
     ...(f.get("description") ? { description: f.get("description") } : {}),
   });
   await scheduleMaintenanceIfAsked(e.id, f);
+  if (photo) {
+    try {
+      await uploadPhoto(e.id, photo);
+    } catch (err) {
+      // The record exists now: tell the form, so trying again updates it instead of adding a duplicate
+      const error = new Error(
+        `The equipment was added, but its photo was not uploaded (${err.message}). Save again to retry the photo.`,
+      );
+      error.createdId = e.id;
+      throw error;
+    }
+  }
   return { id: e.id, recordId: shortCode("EQ", e.id) };
 }
 
@@ -1195,10 +1269,11 @@ async function scheduleMaintenanceIfAsked(id, f) {
   }).catch(() => {});
 }
 
-// [FRONTEND -> BACKEND] PATCH /api/equipment/:id, then /quantity and /availability when changed
+// [FRONTEND -> BACKEND] PATCH /api/equipment/:id, then /quantity, /availability and /photo when changed
 export async function updateAdminEquipment(payload) {
   const id = encodeURIComponent(payload.equipmentId);
   const f = payload.formData;
+  const photo = f.get("photo") ? await shrinkPhoto(f.get("photo")) : null;
   const current = await get(`/api/equipment/${id}`);
   const member = formNumber(f, "memberRate");
   const nonMember = formNumber(f, "nonMemberRate");
@@ -1232,6 +1307,8 @@ export async function updateAdminEquipment(payload) {
 
   if (current.maintenance_status === "operational")
     await scheduleMaintenanceIfAsked(payload.equipmentId, f);
+
+  if (photo) await uploadPhoto(payload.equipmentId, photo);
   return getAdminEquipmentRecord(payload.equipmentId);
 }
 
