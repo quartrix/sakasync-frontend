@@ -5,10 +5,8 @@ import { USE_SAMPLE_DATA, KYC_PHOTOS_ENABLED } from "../../config";
 import useGoBack from "../../hooks/useGoBack";
 
 const CURRENT_YEAR = new Date().getFullYear();
-const MAX_IMAGE_MB = 10; // confirm the gateway's upload size limit with your backend teammate
+const MAX_IMAGE_MB = 10;
 
-// Sample result shown ONLY when VITE_USE_SAMPLE_DATA=true.
-// The age here is fake preview data; the real age is always computed by the backend.
 const SAMPLE_RESULT = {
   age: 27,
   farmerId: "26-00123",
@@ -16,9 +14,7 @@ const SAMPLE_RESULT = {
 };
 
 export default function RegisterPage({
-  // [FRONTEND -> BACKEND] Async function passed from App.jsx (registerFarmer from src/services/apiClient.js)
   onRegister,
-  // [FRONTEND -> BACKEND] Texts a 6-digit code to the number (requestPhoneCode from apiClient.js)
   onRequestPhoneCode,
   onBackToLogin,
   computedAge = null,
@@ -101,7 +97,6 @@ export default function RegisterPage({
   const videoRef = useRef(null);
   const streamRef = useRef(null);
 
-  // [BACKEND -> FRONTEND] Registration result: { age, farmerId, kycStatus }
   const [backendResult, setBackendResult] = useState(null);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -306,7 +301,6 @@ export default function RegisterPage({
 
     setError("");
 
-    // Design preview (VITE_USE_SAMPLE_DATA=true in .env): skip the backend completely
     if (USE_SAMPLE_DATA) {
       stopLiveCamera();
       setBackendResult(SAMPLE_RESULT);
@@ -325,10 +319,6 @@ export default function RegisterPage({
     // Free-tier backends can take 30-60s to wake up, and photo uploads are slow too
     const slowTimer = setTimeout(() => setIsSlow(true), 4000);
 
-    // [FRONTEND -> BACKEND] Collect data only; backend computes age and performs KYC matching.
-    // Sent as POST /api/auth/register (multipart/form-data) by registerFarmer in apiClient.js
-    // Fields: fullName, password, birthYear, sex, contactNumber, address, idDocument, selfiePhoto
-    // ASSUMED: contactNumber is accepted at signup. Confirm with backend teammate.
     const formData = new FormData();
     formData.append("fullName", trimmedName);
     formData.append("farmerId", cleanFarmerId);
@@ -344,7 +334,6 @@ export default function RegisterPage({
     }
 
     try {
-      // [BACKEND -> FRONTEND] Expected response: { age, farmerId, kycStatus }
       const response = await onRegister({ formData });
       if (response && typeof response === "object") {
         setBackendResult(response);
@@ -352,7 +341,6 @@ export default function RegisterPage({
       stopLiveCamera();
       setSubmitted(true);
     } catch (err) {
-      // [BACKEND -> FRONTEND] Show validation/KYC error returned by the backend.
       // A TypeError from fetch means the server could not be reached at all.
       setError(
         err instanceof TypeError
@@ -368,7 +356,6 @@ export default function RegisterPage({
 
   return (
     <div className="min-h-dvh bg-white md:bg-[#f7f8f6] text-[#080808] flex flex-col">
-      {/* Desktop Brand Bar */}
       <header className="hidden md:flex mx-auto h-16 w-full max-w-5xl shrink-0 items-center justify-between px-9">
         <button
           type="button"
@@ -386,10 +373,8 @@ export default function RegisterPage({
         </button>
       </header>
 
-      {/* Main Content */}
       <main className="flex-1 flex md:items-center justify-center px-6 pt-6 pb-8 md:py-4">
         <div className="w-full max-w-md md:max-w-2xl md:rounded-[28px] md:border md:border-[#1b1b1b] md:bg-white md:p-8 md:shadow-sm">
-          {/* Mobile Circular Back Button */}
           <div className="mb-5 md:hidden">
             <button
               type="button"
@@ -512,7 +497,6 @@ export default function RegisterPage({
                     />
                   </div>
 
-                  {/* [BACKEND -> FRONTEND] Age display (read-only; computed by the backend) */}
                   <div>
                     <span className="block text-sm font-semibold text-neutral-900 mb-1.5">
                       Age
@@ -685,7 +669,6 @@ export default function RegisterPage({
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {/* Valid ID upload */}
                       <label
                         htmlFor="kyc-id-upload"
                         className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-neutral-300 bg-neutral-50/70 px-3.5 py-2.5 hover:border-[#2E5A36] transition cursor-pointer"
@@ -726,7 +709,6 @@ export default function RegisterPage({
                         />
                       </label>
 
-                      {/* Live facial verification capture */}
                       <div className="rounded-xl border border-dashed border-neutral-300 bg-neutral-50/70 px-3.5 py-2.5">
                         {!isCameraOpen ? (
                           <div className="flex items-center justify-between gap-3">
@@ -804,8 +786,7 @@ export default function RegisterPage({
                   </div>
                 )}
 
-                {/* [BACKEND -> FRONTEND] Error from backend, or a "server waking up" note.
-                    The line is always rendered so the form doesn't jump when a message appears. */}
+                {/* Always rendered so the form doesn't jump when a message appears */}
                 <p
                   role={error ? "alert" : "status"}
                   className={`min-h-4 text-xs ${
@@ -818,7 +799,6 @@ export default function RegisterPage({
                       : "")}
                 </p>
 
-                {/* Submit + Login link */}
                 <div>
                   <button
                     type="submit"
@@ -863,7 +843,6 @@ export default function RegisterPage({
                 </p>
               )}
 
-              {/* [BACKEND -> FRONTEND] Returned summary: Farmer ID, computed age, KYC status */}
               <div className="mt-5 grid grid-cols-2 gap-3 rounded-2xl border border-neutral-200 bg-neutral-50/80 p-4 text-sm">
                 <div>
                   <p className="text-xs text-neutral-500">Farmer ID</p>

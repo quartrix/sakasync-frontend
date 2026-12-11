@@ -5,8 +5,6 @@ import DataTable from "../../components/DataTable";
 import { LoadingState, ErrorState } from "../../components/PageStates";
 import { todayKey } from "../../utils/format";
 
-// Sample data shown ONLY when VITE_USE_SAMPLE_DATA=true.
-// Every entry here is fake preview text.
 const SAMPLE_ENTRIES = [
   {
     id: "a1",
@@ -97,7 +95,6 @@ const formatTime = (value) => {
 };
 
 export default function AuditLogPage({
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (getAdminAuditLog)
   onLoadLog,
 }) {
   const [type, setType] = useState("");
@@ -107,7 +104,6 @@ export default function AuditLogPage({
   const [search, setSearch] = useState(""); // the text actually sent, after a short pause
   const [page, setPage] = useState(1);
 
-  // [BACKEND -> FRONTEND] { entries, total, page, totalPages, administrators, dateLabel }
   const [result, setResult] = useState(EMPTY_RESULT);
   const [isLoading, setIsLoading] = useState(
     Boolean(onLoadLog) && !USE_SAMPLE_DATA,
@@ -124,7 +120,6 @@ export default function AuditLogPage({
     return () => clearTimeout(timer);
   }, [searchText]);
 
-  // [FRONTEND <-> BACKEND] Fetch one page of the audit log
   useEffect(() => {
     if (!onLoadLog || USE_SAMPLE_DATA) return;
 
@@ -135,11 +130,6 @@ export default function AuditLogPage({
         setIsLoading(true);
         setError("");
 
-        // [FRONTEND -> BACKEND] GET /api/admin/audit-log?type=&date=&adminId=&search=&page=
-        // [BACKEND -> FRONTEND] { entries: [{ id, type: "approval" | "change", occurredAt,
-        //   action, recordCode, recordName, details, adminName, adminRole }],
-        //   total, page, totalPages, administrators: [{ id, name }], dateLabel }
-        // PROVISIONAL: confirm field names with backend teammate.
         // The backend writes every entry when an admin acts. This page never creates,
         // edits or deletes entries, and all text comes from the backend.
         const data = await onLoadLog({ type, date, adminId, search, page });
@@ -283,7 +273,6 @@ export default function AuditLogPage({
         </div>
       </div>
 
-      {/* Tabs */}
       <div
         className="mt-6 flex gap-6 border-b border-neutral-200"
         role="tablist"
@@ -312,7 +301,6 @@ export default function AuditLogPage({
         })}
       </div>
 
-      {/* Search + filter */}
       <div className="mt-5 flex items-stretch gap-3">
         <div className="relative flex-1">
           <label
@@ -350,7 +338,6 @@ export default function AuditLogPage({
         </select>
       </div>
 
-      {/* Shows only when VITE_USE_SAMPLE_DATA=true */}
       <SampleBanner className="mt-4" />
 
       <section className={`${CARD} mt-5 overflow-hidden`}>

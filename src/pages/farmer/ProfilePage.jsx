@@ -5,7 +5,6 @@ import SampleBanner from "../../components/SampleBanner";
 import MessageBanner from "../../components/MessageBanner";
 import { ChevronRightIcon } from "../../components/Icons";
 
-// Sample profile shown ONLY when VITE_USE_SAMPLE_DATA=true
 const SAMPLE_PROFILE = {
   fullName: "Juan Dela Cruz",
   membershipStatus: "Non-member",
@@ -16,7 +15,6 @@ const ROW_CLASS =
 const LIST_CLASS =
   "divide-y divide-neutral-100 md:rounded-2xl md:border md:border-neutral-200 md:bg-white md:px-4";
 
-// One tappable row with a chevron
 function MenuRow({ label, onClick, danger = false }) {
   return (
     <button
@@ -35,15 +33,12 @@ function MenuRow({ label, onClick, danger = false }) {
 }
 
 export default function ProfilePage({
-  // [FRONTEND -> BACKEND] Async callback from apiClient.js (getFarmerProfile) to load profile
   onLoadProfile,
-  // [FRONTEND -> BACKEND] Async callback from apiClient.js (logoutUser) to log out
   onLogout,
   initialUser = null,
 }) {
   const navigate = useNavigate();
 
-  // [BACKEND -> FRONTEND] Holds profile data returned by the backend
   const [profile, setProfile] = useState(
     initialUser || (USE_SAMPLE_DATA ? SAMPLE_PROFILE : {}),
   );
@@ -59,11 +54,9 @@ export default function ProfilePage({
     setIsLoading(true);
     setError("");
 
-    // [FRONTEND <-> BACKEND] Fetch authenticated farmer profile from GET /api/farmer/profile
     onLoadProfile()
       .then((data) => {
         if (!cancelled && data) {
-          // [BACKEND -> FRONTEND] Display server-returned name & membership status
           setProfile(data);
         }
       })
@@ -83,10 +76,8 @@ export default function ProfilePage({
 
   const handleLogout = async () => {
     try {
-      // [FRONTEND -> BACKEND] Notify backend session logout (POST /api/auth/logout)
       if (!USE_SAMPLE_DATA) await onLogout?.();
     } finally {
-      // Clear local session token and return to login
       localStorage.removeItem("token");
       navigate("/login?role=farmer");
     }
@@ -99,19 +90,16 @@ export default function ProfilePage({
 
   return (
     <div className="mx-auto w-full max-w-md md:max-w-2xl px-5 pt-5 md:pt-8">
-      {/* Top Bar */}
       <div className="flex items-center justify-between mb-5">
         <h1 className="text-[28px] font-bold tracking-[-0.02em] text-[#080808]">
           Profile
         </h1>
       </div>
 
-      {/* Shows only when VITE_USE_SAMPLE_DATA=true */}
       <SampleBanner />
 
       <MessageBanner type="error">{error}</MessageBanner>
 
-      {/* [BACKEND -> FRONTEND] User Identity Card */}
       <section className="rounded-3xl border border-neutral-100 bg-white px-6 py-7 text-center shadow-[0_6px_24px_rgba(0,0,0,0.06)]">
         <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-[#242424] text-4xl font-medium text-white">
           {isLoading ? "..." : hasProfile ? initialLetter : "?"}
@@ -128,7 +116,6 @@ export default function ProfilePage({
         )}
       </section>
 
-      {/* General Section */}
       <section className="mt-7">
         <h3 className="px-1 pb-2 text-sm font-medium text-neutral-500">
           General
@@ -147,7 +134,6 @@ export default function ProfilePage({
 
       <hr className="my-3 border-neutral-200 md:hidden" />
 
-      {/* Terms and policies Section */}
       <section className="mt-4 md:mt-6">
         <h3 className="px-1 pb-2 text-sm font-medium text-neutral-500">
           Terms and policies

@@ -6,8 +6,6 @@ import DataTable from "../../components/DataTable";
 import ProgressBar from "../../components/ProgressBar";
 import { LoadingState, ErrorState } from "../../components/PageStates";
 
-// Sample data shown ONLY when VITE_USE_SAMPLE_DATA=true.
-// Every number and label here is fake preview text.
 const SAMPLE_DATA = {
   periods: [
     { key: "this-month", label: "This month" },
@@ -81,20 +79,17 @@ const EMPTY_DATA = {
 
 const CARD = "rounded-2xl border border-neutral-200 bg-white";
 
-// Jump to a section on this page
 const scrollTo = (id) =>
   document
     .getElementById(id)
     ?.scrollIntoView({ behavior: "smooth", block: "start" });
 
 export default function MonitoringPage({
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (getAdminMonitoring)
   onLoadMonitoring,
 }) {
   const [period, setPeriod] = useState("");
   const [page, setPage] = useState(1);
 
-  // [BACKEND -> FRONTEND] Everything shown on this page
   const [data, setData] = useState(USE_SAMPLE_DATA ? SAMPLE_DATA : EMPTY_DATA);
   const [isLoading, setIsLoading] = useState(
     Boolean(onLoadMonitoring) && !USE_SAMPLE_DATA,
@@ -102,7 +97,6 @@ export default function MonitoringPage({
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
-  // [FRONTEND <-> BACKEND] Fetch the monitoring numbers for the chosen month
   useEffect(() => {
     if (!onLoadMonitoring || USE_SAMPLE_DATA) return;
 
@@ -113,16 +107,6 @@ export default function MonitoringPage({
         setIsLoading(true);
         setError("");
 
-        // [FRONTEND -> BACKEND] GET /api/admin/monitoring?period=&page=
-        // [BACKEND -> FRONTEND] { periods: [{ key, label }], period,
-        //   utilization: { percent, changePercent, items: [{ id, name, percent }] },
-        //   availability: { totalUnits, available, rented, maintenance },
-        //   pools: { activeCount, total, page, totalPages, items: [{ id, name, orderCode,
-        //     statusLabel, quantityLabel, quantityNote, timelineLabel, timelineNote,
-        //     steps: [{ label, done }] }] } }
-        // PROVISIONAL: confirm field names with backend teammate.
-        // Utilization, the trend, unit counts, pool progress, participants, order status
-        // and every label are computed by the backend.
         const result = await onLoadMonitoring({ period, page });
 
         if (!cancelled) setData({ ...EMPTY_DATA, ...result });
@@ -167,7 +151,6 @@ export default function MonitoringPage({
       key: "status",
       header: "Status",
       render: (pool) => (
-        // The label text comes from the backend; this only picks the color
         <StatusBadge status="neutral" label={pool.statusLabel} />
       ),
     },
@@ -250,7 +233,6 @@ export default function MonitoringPage({
         </select>
       </div>
 
-      {/* Shows only when VITE_USE_SAMPLE_DATA=true */}
       <SampleBanner className="mt-4" />
 
       {isLoading && <LoadingState message="Loading monitoring data..." />}
@@ -265,7 +247,6 @@ export default function MonitoringPage({
       {!isLoading && !error && (
         <>
           <div className="mt-6 grid items-stretch gap-6 lg:grid-cols-[1.7fr_1fr]">
-            {/* Equipment utilization */}
             <section id="utilization" className={`${CARD} p-6`}>
               <div className="flex items-start justify-between gap-4">
                 <h2 className="text-base font-semibold text-neutral-900">
@@ -314,7 +295,6 @@ export default function MonitoringPage({
               </p>
             </section>
 
-            {/* Rental availability */}
             <section className={`${CARD} p-6`}>
               <h2 className="text-base font-semibold text-neutral-900">
                 Rental availability
@@ -325,7 +305,6 @@ export default function MonitoringPage({
                   : ""}
               </p>
 
-              {/* [BACKEND -> FRONTEND] Counts come from the backend */}
               <dl className="mt-4 divide-y divide-neutral-100 border-t border-neutral-100">
                 {[
                   { label: "Available", value: availability?.available },
@@ -351,7 +330,6 @@ export default function MonitoringPage({
             </section>
           </div>
 
-          {/* Bulk purchase tracking */}
           <section
             id="bulk-tracking"
             className={`${CARD} mt-6 overflow-hidden`}

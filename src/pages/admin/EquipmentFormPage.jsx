@@ -11,7 +11,6 @@ import {
   EmptyState,
 } from "../../components/PageStates";
 
-// Sample data shown ONLY when VITE_USE_SAMPLE_DATA=true
 const SAMPLE_CATEGORIES = [
   { id: "c1", name: "Tractor" },
   { id: "c2", name: "Harvester" },
@@ -76,20 +75,15 @@ const friendlyError = (err, fallback) =>
     : err?.message || fallback;
 
 export default function EquipmentFormPage({
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (getAdminEquipmentOptions)
   onLoadOptions,
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (getAdminEquipmentRecord)
   onLoadRecord,
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (createAdminEquipment)
   onCreate,
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (updateAdminEquipment)
   onUpdate,
 }) {
   const navigate = useNavigate();
   const { equipmentId } = useParams();
   const isEdit = Boolean(equipmentId);
 
-  // [BACKEND -> FRONTEND] Category list and (when editing) the existing record
   const [categories, setCategories] = useState(
     USE_SAMPLE_DATA ? SAMPLE_CATEGORIES : [],
   );
@@ -116,7 +110,6 @@ export default function EquipmentFormPage({
 
   const goToList = () => navigate("/admin/equipment");
 
-  // [FRONTEND <-> BACKEND] Load the category list, and the record when editing
   useEffect(() => {
     if (USE_SAMPLE_DATA || (!onLoadOptions && !onLoadRecord)) return;
 
@@ -128,12 +121,6 @@ export default function EquipmentFormPage({
         setError("");
         setNotFound(false);
 
-        // [FRONTEND -> BACKEND] GET /api/admin/equipment/options  and  GET /api/admin/equipment/:id
-        // [BACKEND -> FRONTEND] options: { categories: [{ id, name }] }
-        //   record: { id, recordId, name, categoryId, memberRate, nonMemberRate, quantity,
-        //     isAvailable, maintenanceStatus: "operational" | "maintenance",
-        //     lastServiced, nextServiceDue ("YYYY-MM-DD"), adminNote, description, imageUrl }
-        // PROVISIONAL: confirm field names with backend teammate.
         const [options, record] = await Promise.all([
           onLoadOptions ? onLoadOptions() : { categories: [] },
           isEdit && onLoadRecord ? onLoadRecord(equipmentId) : null,
@@ -167,7 +154,6 @@ export default function EquipmentFormPage({
     };
   }, [onLoadOptions, onLoadRecord, equipmentId, isEdit, reloadKey]);
 
-  // Preview of the photo that was just picked
   useEffect(() => {
     if (!photo) {
       setPhotoPreview("");
@@ -219,7 +205,6 @@ export default function EquipmentFormPage({
 
     setFormError("");
 
-    // Design preview (VITE_USE_SAMPLE_DATA=true in .env): nothing is saved
     if (USE_SAMPLE_DATA) {
       goToList();
       return;
@@ -231,7 +216,6 @@ export default function EquipmentFormPage({
       return;
     }
 
-    // [FRONTEND -> BACKEND] Collected as multipart so the photo can be sent
     const formData = new FormData();
     formData.append("name", name);
     formData.append("categoryId", form.categoryId);
@@ -253,16 +237,9 @@ export default function EquipmentFormPage({
     const slowTimer = setTimeout(() => setIsSlow(true), 4000);
 
     try {
-      // [FRONTEND <-> BACKEND]
-      //   Add:  POST  /api/admin/equipment        (multipart)
-      //   Edit: PATCH /api/admin/equipment/:id    (multipart)
-      // [BACKEND -> FRONTEND] { id, recordId }
-      // PROVISIONAL: confirm with backend teammate. The backend generates the record ID,
-      // works out the equipment status, and writes the audit log entry.
       await save({ equipmentId, formData });
       goToList();
     } catch (err) {
-      // [BACKEND -> FRONTEND] e.g. "Equipment name already exists."
       setFormError(
         friendlyError(err, "Could not save the equipment. Please try again."),
       );
@@ -299,7 +276,6 @@ export default function EquipmentFormPage({
         </p>
       </div>
 
-      {/* Shows only when VITE_USE_SAMPLE_DATA=true */}
       <SampleBanner
         message="Sample data (nothing will be saved)"
         className="mt-4"
@@ -328,7 +304,6 @@ export default function EquipmentFormPage({
       {!isLoading && !error && !notFound && (
         <form onSubmit={handleSubmit} noValidate className="mt-5">
           <div className="grid items-start gap-6 lg:grid-cols-[1.6fr_1fr]">
-            {/* Equipment details */}
             <section className={`${CARD} p-6`}>
               <h2 className="text-base font-semibold text-neutral-900">
                 Equipment details
@@ -420,7 +395,6 @@ export default function EquipmentFormPage({
                   </FloatingField>
                 </div>
 
-                {/* Added: the farmer pages show "Quantity available" */}
                 <FloatingField label="Units owned" htmlFor="eq-quantity">
                   <input
                     id="eq-quantity"
@@ -449,7 +423,6 @@ export default function EquipmentFormPage({
                   />
                 </FloatingField>
 
-                {/* Added: the farmer cards show a photo */}
                 <div>
                   <p className="mb-2 text-sm font-semibold text-neutral-900">
                     Photo
@@ -472,7 +445,6 @@ export default function EquipmentFormPage({
                   </div>
                 </div>
 
-                {/* Rental availability */}
                 <div>
                   <p className="mb-2 text-sm font-semibold text-neutral-900">
                     Rental availability
@@ -510,7 +482,6 @@ export default function EquipmentFormPage({
               </div>
             </section>
 
-            {/* Maintenance & notes */}
             <section className={`${CARD} p-6`}>
               <h2 className="text-base font-semibold text-neutral-900">
                 Maintenance &amp; notes
@@ -584,7 +555,6 @@ export default function EquipmentFormPage({
             </section>
           </div>
 
-          {/* Footer actions */}
           <section className={`${CARD} mt-6 p-6`}>
             <div className="flex flex-wrap items-center justify-between gap-4">
               <p className="text-sm text-neutral-700">
@@ -601,7 +571,6 @@ export default function EquipmentFormPage({
                 >
                   Cancel
                 </button>
-                {/* Admin actions use the dark button style, per the design system */}
                 <button
                   type="submit"
                   disabled={isSubmitting}

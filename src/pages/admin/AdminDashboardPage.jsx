@@ -8,7 +8,6 @@ import {
   EmptyState,
 } from "../../components/PageStates";
 
-// Sample overview shown ONLY when VITE_USE_SAMPLE_DATA=true
 const SAMPLE_OVERVIEW = {
   utilization: {
     percent: 76,
@@ -76,7 +75,6 @@ function Bar({ percent, color = "bg-[#91f59a]" }) {
   );
 }
 
-// Small card: title, "View →", one line of text
 function LinkCard({ title, text, to, label = "View" }) {
   return (
     <div className={CARD}>
@@ -92,10 +90,8 @@ function LinkCard({ title, text, to, label = "View" }) {
 }
 
 export default function AdminDashboardPage({
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (getAdminOverview)
   onLoadOverview,
 }) {
-  // [BACKEND -> FRONTEND] Overview numbers returned by the backend
   const [overview, setOverview] = useState(
     USE_SAMPLE_DATA ? SAMPLE_OVERVIEW : null,
   );
@@ -105,7 +101,6 @@ export default function AdminDashboardPage({
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
-  // [FRONTEND <-> BACKEND] Fetch the dashboard overview
   useEffect(() => {
     if (!onLoadOverview || USE_SAMPLE_DATA) return;
 
@@ -119,12 +114,6 @@ export default function AdminDashboardPage({
         const data = await onLoadOverview();
 
         if (!cancelled) {
-          // [BACKEND -> FRONTEND]
-          // Expected: { utilization: { percent, changePercent, items: [{ id, name, percent }] },
-          //   attention: { total, items: [{ key, label, count }] },
-          //   activePool: { id, name, unit, currentQuantity, targetQuantity, percent, closesAt } | null }
-          // PROVISIONAL: confirm field names with backend teammate.
-          // Every percentage, count and total is computed by the backend.
           setOverview(data || null);
         }
       } catch (err) {
@@ -149,7 +138,6 @@ export default function AdminDashboardPage({
   const change = Number(utilization?.changePercent);
   const hasChange = utilization?.changePercent != null && !Number.isNaN(change);
 
-  // Today's date, for display only
   const today = new Date().toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
@@ -167,7 +155,6 @@ export default function AdminDashboardPage({
         </span>
       </div>
 
-      {/* Shows only when VITE_USE_SAMPLE_DATA=true */}
       <SampleBanner className="mb-4" />
 
       {isLoading && <LoadingState message="Loading overview..." />}
@@ -190,7 +177,6 @@ export default function AdminDashboardPage({
         // Two equal columns that start at the same top edge. The last card in each
         // column stretches, so the bottoms line up too.
         <div className="grid items-stretch gap-6 lg:grid-cols-2">
-          {/* Left column */}
           <div className="flex flex-col gap-6">
             <section className={CARD}>
               <div className="flex items-start justify-between gap-4">
@@ -273,7 +259,6 @@ export default function AdminDashboardPage({
             </section>
           </div>
 
-          {/* Right column */}
           <div className="flex flex-col gap-6">
             <LinkCard
               title="Operations monitor"

@@ -7,8 +7,6 @@ import DataTable from "../../components/DataTable";
 import { LoadingState, ErrorState } from "../../components/PageStates";
 import { formatDayRange, formatPesoWhole } from "../../utils/format";
 
-// Sample data shown ONLY when VITE_USE_SAMPLE_DATA=true.
-// The statuses, totals and counts here are fake preview values.
 const SAMPLE_ROWS = {
   review: [
     {
@@ -87,13 +85,11 @@ const EMPTY_RESULT = {
 const CARD = "rounded-2xl border border-neutral-200 bg-white";
 
 export default function ApprovalsPage({
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (getAdminReservations)
   onLoadReservations,
 }) {
   const [tab, setTab] = useState("review");
   const [page, setPage] = useState(1);
 
-  // [BACKEND -> FRONTEND] { reservations, total, page, totalPages, counts, recent }
   const [result, setResult] = useState(EMPTY_RESULT);
   const [counts, setCounts] = useState(USE_SAMPLE_DATA ? SAMPLE_COUNTS : {});
   const [isLoading, setIsLoading] = useState(
@@ -102,7 +98,6 @@ export default function ApprovalsPage({
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
-  // [FRONTEND <-> BACKEND] Fetch one page of reservations
   useEffect(() => {
     if (!onLoadReservations || USE_SAMPLE_DATA) return;
 
@@ -113,14 +108,6 @@ export default function ApprovalsPage({
         setIsLoading(true);
         setError("");
 
-        // [FRONTEND -> BACKEND] GET /api/admin/reservations?status=&page=
-        // [BACKEND -> FRONTEND] { reservations: [{ id, requestCode, requesterName,
-        //   membershipLabel, equipmentName, startDate, endDate, durationDays, totalPrice,
-        //   status, statusLabel, statusNote }], total, page, totalPages,
-        //   counts: { review, approved, all },
-        //   recent: [{ id, requesterName, equipmentName, dateLabel, requestCode, statusLabel }] }
-        // PROVISIONAL: confirm field names with backend teammate.
-        // Auto-approval, conflict checks, totals, day counts and counts are backend work.
         const data = await onLoadReservations({ status: tab, page });
 
         if (!cancelled) {
@@ -215,7 +202,6 @@ export default function ApprovalsPage({
       header: "Status",
       render: (r) => (
         <div>
-          {/* The label text comes from the backend; this only picks the color */}
           <StatusBadge
             status={r.status === "rejected" ? "rejected" : "neutral"}
             label={r.statusLabel || r.status}
@@ -249,7 +235,6 @@ export default function ApprovalsPage({
         Review requests that need confirmation and monitor automatic processing.
       </p>
 
-      {/* Tabs */}
       <div
         className="mt-6 flex gap-6 border-b border-neutral-200"
         role="tablist"
@@ -277,7 +262,6 @@ export default function ApprovalsPage({
         })}
       </div>
 
-      {/* Shows only when VITE_USE_SAMPLE_DATA=true */}
       <SampleBanner className="mt-4" />
 
       {/* Policy note (the rule itself is enforced by the backend) */}
@@ -291,7 +275,6 @@ export default function ApprovalsPage({
         </p>
       </section>
 
-      {/* Table card */}
       <section className={`${CARD} mt-5 overflow-hidden`}>
         <div className="flex items-center justify-between gap-4 px-6 pb-4 pt-6">
           <h2 className="text-base font-semibold text-neutral-900">
@@ -354,7 +337,6 @@ export default function ApprovalsPage({
         )}
       </section>
 
-      {/* Recently processed */}
       {tab === "review" && !isLoading && !error && recent.length > 0 && (
         <section className={`${CARD} mt-5 px-6 py-6`}>
           <div className="flex items-center justify-between gap-4">

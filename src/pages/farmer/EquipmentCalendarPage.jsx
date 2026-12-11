@@ -22,7 +22,6 @@ import {
   todayKey,
 } from "../../utils/format";
 
-// Sample equipment shown ONLY when VITE_USE_SAMPLE_DATA=true.
 // Unavailable dates are relative to today so the calendar always has some to show.
 const makeSampleEquipment = () => {
   const today = todayKey();
@@ -71,17 +70,13 @@ const STEPS = [
 ];
 
 export default function EquipmentCalendarPage({
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (getEquipmentDetail)
   onLoadEquipmentDetail,
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (getReservationQuote)
   onGetQuote,
-  // [FRONTEND -> BACKEND] Optional callback to save a favorite (not in apiClient.js yet)
   onToggleFavorite,
 }) {
   const navigate = useNavigate();
   const { equipmentId } = useParams();
 
-  // [BACKEND -> FRONTEND] Equipment details returned by the backend
   const [equipment, setEquipment] = useState(() =>
     USE_SAMPLE_DATA ? makeSampleEquipment() : null,
   );
@@ -103,13 +98,11 @@ export default function EquipmentCalendarPage({
 
   // Dates the person pressed "Add" on, and the backend's price for them
   const [confirmed, setConfirmed] = useState(null);
-  // [BACKEND -> FRONTEND] Quote: { days, totalPrice, breakdown: [{ label, amount }] }
   const [quote, setQuote] = useState(null);
   const [isQuoting, setIsQuoting] = useState(false);
   const [quoteError, setQuoteError] = useState("");
   const quoteRequestId = useRef(0);
 
-  // [FRONTEND <-> BACKEND] Fetch one piece of equipment by id
   useEffect(() => {
     if (!onLoadEquipmentDetail || USE_SAMPLE_DATA) return;
 
@@ -123,12 +116,6 @@ export default function EquipmentCalendarPage({
         const data = await onLoadEquipmentDetail(equipmentId);
 
         if (!cancelled) {
-          // [BACKEND -> FRONTEND]
-          // Expected: { id, name, subtitle, location, availableQuantity, pricePerDay,
-          //   organizerName, organizerLocation, about, imageUrls: [], isFavorite,
-          //   unavailableDates: ["YYYY-MM-DD", ...] }
-          // PROVISIONAL: confirm field names with backend teammate.
-          // Availability is decided by the backend; the page only displays it.
           const record = data?.equipment || data;
           setEquipment(record && record.id ? record : null);
           setIsFavorite(Boolean(record?.isFavorite));
@@ -156,8 +143,6 @@ export default function EquipmentCalendarPage({
     if (USE_SAMPLE_DATA || !onToggleFavorite || !equipment) return;
 
     try {
-      // [FRONTEND -> BACKEND] Save the favorite choice (endpoint not defined yet)
-      // ASSUMED: confirm with backend teammate
       await onToggleFavorite(equipment.id, next);
     } catch {
       setIsFavorite(!next);
@@ -235,9 +220,6 @@ export default function EquipmentCalendarPage({
 
     setIsQuoting(true);
     try {
-      // [FRONTEND <-> BACKEND] POST /api/reservations/quote  { equipmentId, startDate, endDate, quantity }
-      // [BACKEND -> FRONTEND] { days, totalPrice, breakdown: [{ label, amount }] }
-      // PROVISIONAL: confirm with backend teammate. Price and day count are backend-owned.
       const result = await onGetQuote({
         equipmentId: equipment.id,
         startDate: range.startDate,
@@ -408,11 +390,9 @@ export default function EquipmentCalendarPage({
                 )}
               </div>
 
-              {/* Content Card */}
               <div className="relative -mt-6 rounded-t-3xl bg-white px-5 pt-6 lg:mt-0 lg:rounded-none lg:px-8 lg:pb-8">
                 <SampleBanner />
 
-                {/* Title */}
                 <div className="text-center">
                   <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-[#080808] lg:text-[28px]">
                     {equipment.name}
@@ -434,7 +414,6 @@ export default function EquipmentCalendarPage({
                   </p>
                 </div>
 
-                {/* Organizer */}
                 {equipment.organizerName && (
                   <div className="mt-5 border-t border-neutral-200 pt-4">
                     <p className="text-xs text-neutral-500">Organized by</p>
@@ -449,7 +428,6 @@ export default function EquipmentCalendarPage({
                   </div>
                 )}
 
-                {/* How it works */}
                 <ol className="mt-4 space-y-4 border-t border-neutral-200 pt-4">
                   {STEPS.map((step, index) => (
                     <li key={step.title} className="flex gap-4">
@@ -468,7 +446,6 @@ export default function EquipmentCalendarPage({
                   ))}
                 </ol>
 
-                {/* About */}
                 {aboutText && (
                   <div className="mt-4 border-t border-neutral-200 pt-4">
                     <h2 className="text-sm font-semibold text-neutral-900">

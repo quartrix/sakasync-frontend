@@ -8,8 +8,6 @@ import PhotoFrame from "../../components/PhotoFrame";
 import { LoadingState, ErrorState } from "../../components/PageStates";
 import { formatPesoWhole } from "../../utils/format";
 
-// Sample data shown ONLY when VITE_USE_SAMPLE_DATA=true.
-// The status, counts and service notes here are fake preview values.
 const SAMPLE_ITEMS = [
   {
     id: "e1",
@@ -62,7 +60,6 @@ const EMPTY_RESULT = { items: [], total: 0, page: 1, totalPages: 1 };
 const CARD = "rounded-2xl border border-neutral-200 bg-white";
 
 export default function EquipmentManagePage({
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (getAdminEquipment)
   onLoadEquipment,
 }) {
   const navigate = useNavigate();
@@ -72,7 +69,6 @@ export default function EquipmentManagePage({
   const [search, setSearch] = useState(""); // the text actually sent, after a short pause
   const [page, setPage] = useState(1);
 
-  // [BACKEND -> FRONTEND] { items, total, page, totalPages, counts }
   const [result, setResult] = useState(EMPTY_RESULT);
   const [counts, setCounts] = useState(USE_SAMPLE_DATA ? SAMPLE_COUNTS : {});
   const [isLoading, setIsLoading] = useState(
@@ -90,7 +86,6 @@ export default function EquipmentManagePage({
     return () => clearTimeout(timer);
   }, [searchText]);
 
-  // [FRONTEND <-> BACKEND] Fetch one page of equipment records
   useEffect(() => {
     if (!onLoadEquipment || USE_SAMPLE_DATA) return;
 
@@ -101,13 +96,6 @@ export default function EquipmentManagePage({
         setIsLoading(true);
         setError("");
 
-        // [FRONTEND -> BACKEND] GET /api/admin/equipment?status=&search=&page=
-        // [BACKEND -> FRONTEND] { items: [{ id, name, recordId, status, statusLabel,
-        //   memberRate, serviceNote, imageUrl }], total, page, totalPages,
-        //   counts: { available, rented, maintenance, total } }
-        // PROVISIONAL: confirm field names with backend teammate.
-        // Status (including "Rented"), counts, search, paging and the service note
-        // text are all computed by the backend.
         const data = await onLoadEquipment({ status, search, page });
 
         if (!cancelled) {
@@ -175,7 +163,6 @@ export default function EquipmentManagePage({
       key: "status",
       header: "Status",
       render: (item) => (
-        // The label text comes from the backend; this only picks the color
         <StatusBadge
           status={item.status === "maintenance" ? "pending" : "neutral"}
           label={item.statusLabel || item.status}
@@ -223,7 +210,6 @@ export default function EquipmentManagePage({
             Manage rental inventory, availability, rates and maintenance.
           </p>
         </div>
-        {/* Admin actions use the dark button style, per the design system */}
         <button
           type="button"
           onClick={() => navigate("/admin/equipment/new")}
@@ -233,7 +219,6 @@ export default function EquipmentManagePage({
         </button>
       </div>
 
-      {/* [BACKEND -> FRONTEND] Counts come from the backend */}
       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
         {stats.map((stat) => (
           <div key={stat.label} className={`${CARD} p-5`}>
@@ -245,7 +230,6 @@ export default function EquipmentManagePage({
         ))}
       </div>
 
-      {/* Tabs */}
       <div
         className="mt-6 flex gap-6 border-b border-neutral-200"
         role="tablist"
@@ -272,7 +256,6 @@ export default function EquipmentManagePage({
         })}
       </div>
 
-      {/* Search + availability */}
       <div className="mt-5 flex items-stretch gap-3">
         <div className="relative flex-1">
           <label
@@ -304,10 +287,8 @@ export default function EquipmentManagePage({
         </select>
       </div>
 
-      {/* Shows only when VITE_USE_SAMPLE_DATA=true */}
       <SampleBanner className="mt-4" />
 
-      {/* Records */}
       <section className={`${CARD} mt-5 overflow-hidden`}>
         <div className="flex items-center justify-between gap-4 px-6 pb-4 pt-6">
           <h2 className="text-base font-semibold text-neutral-900">

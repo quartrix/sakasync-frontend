@@ -5,8 +5,6 @@ import StatusLine from "../../components/StatusLine";
 import { LoadingState, ErrorState } from "../../components/PageStates";
 import { formatPesoWhole } from "../../utils/format";
 
-// Sample data shown ONLY when VITE_USE_SAMPLE_DATA=true.
-// Every number and label here is fake preview text.
 const SAMPLE_REPORT = {
   periods: [
     { key: "current", label: "01\u201316 June 2026" },
@@ -100,14 +98,11 @@ const friendlyError = (err, fallback) =>
     : err?.message || fallback;
 
 export default function ReportsPage({
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (getAdminReports)
   onLoadReports,
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (downloadAdminReport)
   onDownload,
 }) {
   const [period, setPeriod] = useState("");
 
-  // [BACKEND -> FRONTEND] Everything shown on this page
   const [report, setReport] = useState(
     USE_SAMPLE_DATA ? SAMPLE_REPORT : EMPTY_REPORT,
   );
@@ -123,7 +118,6 @@ export default function ReportsPage({
     note: "",
   });
 
-  // [FRONTEND <-> BACKEND] Fetch the report for the chosen date range
   useEffect(() => {
     if (!onLoadReports || USE_SAMPLE_DATA) return;
 
@@ -134,13 +128,6 @@ export default function ReportsPage({
         setIsLoading(true);
         setError("");
 
-        // [FRONTEND -> BACKEND] GET /api/admin/reports?period=
-        // [BACKEND -> FRONTEND] { periods: [{ key, label }], period,
-        //   cards: [{ key, label, value, format: "peso" | "number", change, changeUnit, changeLabel }],
-        //   utilization: { percent, subtitle, months: [{ label, percent }] },
-        //   operations: { caption, rows: [{ label, value }] }, updatedAt }
-        // PROVISIONAL: confirm field names with backend teammate.
-        // Revenue, counts, every percentage and every label are computed by the backend.
         const data = await onLoadReports({ period });
 
         if (!cancelled) setReport({ ...EMPTY_REPORT, ...data });
@@ -162,7 +149,6 @@ export default function ReportsPage({
     if (isDownloading) return;
     setDownloadMessage({ error: "", note: "" });
 
-    // Design preview (VITE_USE_SAMPLE_DATA=true in .env): no file exists
     if (USE_SAMPLE_DATA) {
       setDownloadMessage({
         error: "",
@@ -181,9 +167,6 @@ export default function ReportsPage({
 
     setIsDownloading(true);
     try {
-      // [FRONTEND <-> BACKEND] GET /api/admin/reports/download?period=
-      // [BACKEND -> FRONTEND] The report file (the backend picks the format and file name)
-      // PROVISIONAL: confirm with backend teammate.
       const { blob, filename } = await onDownload({
         period: period || report.period,
       });
@@ -242,7 +225,6 @@ export default function ReportsPage({
             ))}
           </select>
 
-          {/* Admin actions use the dark button style, per the design system */}
           <button
             type="button"
             onClick={handleDownload}
@@ -260,7 +242,6 @@ export default function ReportsPage({
         note={downloadMessage.note}
       />
 
-      {/* Shows only when VITE_USE_SAMPLE_DATA=true */}
       <SampleBanner className="mt-2" />
 
       {isLoading && <LoadingState message="Loading report..." />}
@@ -274,7 +255,6 @@ export default function ReportsPage({
 
       {!isLoading && !error && (
         <>
-          {/* [BACKEND -> FRONTEND] Summary cards (labels and numbers from the backend) */}
           <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {(report.cards || []).map((card) => {
               const change = Number(card.change);
@@ -304,7 +284,6 @@ export default function ReportsPage({
           </div>
 
           <div className="mt-5 grid items-stretch gap-5 lg:grid-cols-[1.7fr_1fr]">
-            {/* Equipment utilization chart */}
             <section className={`${CARD} flex flex-col p-6`}>
               <div className="flex items-start justify-between gap-4">
                 <h2 className="text-base font-semibold text-neutral-900">
@@ -366,7 +345,6 @@ export default function ReportsPage({
               </p>
             </section>
 
-            {/* Overall operations */}
             <section className={`${CARD} p-6`}>
               <h2 className="text-base font-semibold text-neutral-900">
                 Overall operations
@@ -377,7 +355,6 @@ export default function ReportsPage({
                 </p>
               )}
 
-              {/* [BACKEND -> FRONTEND] Rows are prepared by the backend */}
               <dl className="mt-4 divide-y divide-neutral-100 border-t border-neutral-100">
                 {(operations?.rows || []).map((row) => (
                   <div

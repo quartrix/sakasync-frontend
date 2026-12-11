@@ -11,8 +11,6 @@ import {
 } from "../../components/PageStates";
 import { formatDayRange, formatPesoWhole } from "../../utils/format";
 
-// Sample request shown ONLY when VITE_USE_SAMPLE_DATA=true.
-// The checks and totals here are fake preview values.
 const SAMPLE_RESERVATION = {
   id: "r1",
   requestCode: "RS-00418",
@@ -86,15 +84,12 @@ function DetailRow({ label, value, strong = false }) {
 }
 
 export default function ApprovalDetailPage({
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (getAdminReservation)
   onLoadReservation,
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (decideAdminReservation)
   onDecide,
 }) {
   const navigate = useNavigate();
   const { reservationId } = useParams();
 
-  // [BACKEND -> FRONTEND] One reservation request returned by the backend
   const [reservation, setReservation] = useState(
     USE_SAMPLE_DATA ? SAMPLE_RESERVATION : null,
   );
@@ -111,7 +106,6 @@ export default function ApprovalDetailPage({
 
   const goToList = () => navigate("/admin/reservations");
 
-  // [FRONTEND <-> BACKEND] Fetch one reservation request
   useEffect(() => {
     if (!onLoadReservation || USE_SAMPLE_DATA) return;
 
@@ -124,14 +118,6 @@ export default function ApprovalDetailPage({
         setNote("");
         setActionError("");
 
-        // [FRONTEND -> BACKEND] GET /api/admin/reservations/:id
-        // [BACKEND -> FRONTEND] { id, requestCode, status, equipmentName, equipmentRecordId,
-        //   availabilityNote, startDate, endDate, durationDays, rateLabel, ratePerDay,
-        //   totalPrice, requester: { fullName, membershipLabel, address, submittedAt },
-        //   checksTitle, checks: [{ label, passed }], queue: { nextId },
-        //   decision: { status, note, decidedAt } }
-        // PROVISIONAL: confirm field names with backend teammate.
-        // Availability, the checklist, the rate, the day count and the total are backend work.
         const data = await onLoadReservation(reservationId);
 
         if (!cancelled) {
@@ -173,7 +159,6 @@ export default function ApprovalDetailPage({
     }
     setActionError("");
 
-    // Design preview (VITE_USE_SAMPLE_DATA=true in .env): nothing is saved
     if (USE_SAMPLE_DATA) {
       goNext(reservation.queue?.nextId);
       return;
@@ -191,12 +176,6 @@ export default function ApprovalDetailPage({
     const slowTimer = setTimeout(() => setIsSlow(true), 4000);
 
     try {
-      // [FRONTEND <-> BACKEND] POST /api/admin/reservations/:id/decision
-      // { decision: "approve" | "reject", note }
-      // [BACKEND -> FRONTEND] { status, nextId }
-      // PROVISIONAL: confirm with backend teammate. The backend re-checks availability,
-      // saves the decision, writes the audit log, and publishes the event so
-      // notification-service sends the SMS to the farmer.
       const result = await onDecide({
         reservationId: reservation.id,
         decision,
@@ -204,7 +183,6 @@ export default function ApprovalDetailPage({
       });
       goNext(result?.nextId ?? reservation.queue?.nextId);
     } catch (err) {
-      // [BACKEND -> FRONTEND] e.g. "These dates were just taken."
       setActionError(
         friendlyError(err, "Could not save the decision. Please try again."),
       );
@@ -242,7 +220,6 @@ export default function ApprovalDetailPage({
         )}
       </div>
 
-      {/* Shows only when VITE_USE_SAMPLE_DATA=true */}
       <SampleBanner
         message="Sample data (nothing will be saved)"
         className="mt-4"
@@ -283,7 +260,6 @@ export default function ApprovalDetailPage({
                     .join(" \u00b7 ")}
                 </p>
 
-                {/* [BACKEND -> FRONTEND] Dates, duration, rate and total from the backend */}
                 <div className="mt-4 divide-y divide-neutral-100 border-t border-neutral-100">
                   <DetailRow
                     label="Rental dates"
@@ -387,7 +363,6 @@ export default function ApprovalDetailPage({
                       {reservation.checksTitle}
                     </p>
                   )}
-                  {/* [BACKEND -> FRONTEND] Each check is decided by the backend */}
                   <ul className="mt-3 space-y-2">
                     {reservation.checks.map((check) => (
                       <li
@@ -415,7 +390,6 @@ export default function ApprovalDetailPage({
             </div>
           </div>
 
-          {/* Decision bar */}
           <section className={`${CARD} mt-6 p-6`}>
             {isPending ? (
               <>
@@ -433,7 +407,6 @@ export default function ApprovalDetailPage({
                     >
                       Reject request
                     </button>
-                    {/* Admin actions use the dark button style, per the design system */}
                     <button
                       type="button"
                       onClick={() => handleDecision("approve")}

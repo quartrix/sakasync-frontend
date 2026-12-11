@@ -5,7 +5,6 @@ const TONES = {
   neutral: "bg-[#f4f4f2] text-neutral-600",
 };
 
-// The status text and meaning come from the backend; this only picks the color.
 export default function StatusBadge({ status = "", label }) {
   const key = String(status).toLowerCase();
   const tone = TONES[key] || TONES.neutral;

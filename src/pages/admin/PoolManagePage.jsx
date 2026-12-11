@@ -5,8 +5,6 @@ import StatusBadge from "../../components/StatusBadge";
 import StatusLine from "../../components/StatusLine";
 import { LoadingState, ErrorState } from "../../components/PageStates";
 
-// Sample data shown ONLY when VITE_USE_SAMPLE_DATA=true.
-// Every value here is fake preview text.
 const SAMPLE_REQUESTS = [
   {
     id: "q1",
@@ -76,15 +74,12 @@ const friendlyError = (err, fallback) =>
     : err?.message || fallback;
 
 export default function PoolManagePage({
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (getAdminPoolRequests)
   onLoadRequests,
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (decideAdminPoolRequest)
   onDecide,
 }) {
   const [tab, setTab] = useState("pending");
   const [showAll, setShowAll] = useState(false);
 
-  // [BACKEND -> FRONTEND] { requests, total, counts }
   const [result, setResult] = useState(EMPTY_RESULT);
   const [counts, setCounts] = useState({});
   const [sampleRequests, setSampleRequests] = useState(SAMPLE_REQUESTS);
@@ -100,7 +95,6 @@ export default function PoolManagePage({
   const [reason, setReason] = useState("");
   const [actionError, setActionError] = useState({ id: "", message: "" });
 
-  // [FRONTEND <-> BACKEND] Fetch pool requests for the selected tab
   useEffect(() => {
     if (!onLoadRequests || USE_SAMPLE_DATA) return;
 
@@ -111,12 +105,6 @@ export default function PoolManagePage({
         setIsLoading(true);
         setError("");
 
-        // [FRONTEND -> BACKEND] GET /api/admin/pool-requests?status=&all=
-        // [BACKEND -> FRONTEND] { requests: [{ id, type: "new_pool" | "add_product", typeLabel,
-        //   status, statusLabel, title, submittedAt, requestedBy, membershipLabel,
-        //   details: [{ label, value }] }], total,
-        //   counts: { pending, accepted, rejected } }
-        // PROVISIONAL: confirm field names with backend teammate.
         // Only members can submit these; the backend enforces that, builds the detail
         // text, and counts the requests.
         const data = await onLoadRequests({
@@ -180,7 +168,6 @@ export default function PoolManagePage({
     }
     setActionError({ id: "", message: "" });
 
-    // Design preview (VITE_USE_SAMPLE_DATA=true in .env): nothing is saved
     if (USE_SAMPLE_DATA) {
       setSampleRequests((prev) =>
         prev.map((r) =>
@@ -208,18 +195,11 @@ export default function PoolManagePage({
 
     setBusyId(request.id);
     try {
-      // [FRONTEND <-> BACKEND] POST /api/admin/pool-requests/:id/decision
-      // { decision: "accept" | "reject", note }
-      // [BACKEND -> FRONTEND] { status }
-      // PROVISIONAL: confirm with backend teammate. On accept the backend creates the pool
-      // (or adds the product to the existing one), writes the audit log, and notifies the
-      // requesting member through notification-service.
       await onDecide({ requestId: request.id, decision, note });
       setRejectingId("");
       setReason("");
       setReloadKey((key) => key + 1);
     } catch (err) {
-      // [BACKEND -> FRONTEND] e.g. "This request was already handled."
       setActionError({
         id: request.id,
         message: friendlyError(
@@ -243,7 +223,6 @@ export default function PoolManagePage({
         Review new pools and products requested for an existing pool.
       </p>
 
-      {/* Tabs */}
       <div
         className="mt-6 flex gap-6 border-b border-neutral-200"
         role="tablist"
@@ -271,7 +250,6 @@ export default function PoolManagePage({
         })}
       </div>
 
-      {/* Shows only when VITE_USE_SAMPLE_DATA=true */}
       <SampleBanner
         message="Sample data (nothing will be saved)"
         className="mt-4"
@@ -329,7 +307,6 @@ export default function PoolManagePage({
                       ` \u00b7 ${request.membershipLabel}`}
                   </p>
 
-                  {/* [BACKEND -> FRONTEND] Detail rows are prepared by the backend */}
                   <dl className="mt-4 divide-y divide-neutral-100 border-t border-neutral-100">
                     {(request.details || []).map((row) => (
                       <div
@@ -408,7 +385,6 @@ export default function PoolManagePage({
                             >
                               Reject
                             </button>
-                            {/* Admin actions use the dark button style, per the design system */}
                             <button
                               type="button"
                               onClick={() => handleDecision(request, "accept")}
@@ -442,7 +418,6 @@ export default function PoolManagePage({
             })}
           </div>
 
-          {/* Footer */}
           <section
             className={`${CARD} mt-5 flex flex-wrap items-center justify-between gap-3 px-6 py-5`}
           >

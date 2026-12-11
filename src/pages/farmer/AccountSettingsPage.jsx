@@ -9,7 +9,6 @@ import MessageBanner from "../../components/MessageBanner";
 
 const CURRENT_YEAR = new Date().getFullYear();
 
-// Sample account shown ONLY when VITE_USE_SAMPLE_DATA=true
 const SAMPLE_ACCOUNT = {
   fullName: "Juan Dela Cruz",
   farmerId: "123-12674",
@@ -104,17 +103,13 @@ function FieldRow({
 }
 
 export default function AccountSettingsPage({
-  // [FRONTEND -> BACKEND] Async callback from apiClient.js (getFarmerProfile) to load account details
   onLoadAccount,
-  // [FRONTEND -> BACKEND] Async callback from apiClient.js (updateFarmerAccount) to save edited field
   onUpdateAccount,
-  // [FRONTEND -> BACKEND] Texts a code to a new contact number (requestMyPhoneCode from apiClient.js)
   onRequestPhoneCode,
   initialAccount = null,
 }) {
   const navigate = useNavigate();
 
-  // [BACKEND -> FRONTEND] Account fields returned by auth-service / api-gateway
   const [account, setAccount] = useState(
     initialAccount || (USE_SAMPLE_DATA ? SAMPLE_ACCOUNT : {}),
   );
@@ -157,11 +152,9 @@ export default function AccountSettingsPage({
     setError("");
     setLoadFailed(false);
 
-    // [FRONTEND <-> BACKEND] Fetch farmer account details from GET /api/farmer/profile
     onLoadAccount()
       .then((data) => {
         if (!cancelled && data) {
-          // [BACKEND -> FRONTEND] Populate fields including backend-computed `age`
           setAccount(data);
         }
       })
@@ -268,8 +261,6 @@ export default function AccountSettingsPage({
 
     try {
       if (onUpdateAccount && !isSampleData) {
-        // [FRONTEND <-> BACKEND] Sends only the edited field to PATCH /api/farmer/profile.
-        // Expected backend JSON: updated account object (including recomputed `age` if birthYear changed).
         const updated = await onUpdateAccount(request);
         if (updated && typeof updated === "object") {
           setAccount((prev) => ({ ...prev, ...updated }));
@@ -277,7 +268,6 @@ export default function AccountSettingsPage({
           setAccount((prev) => ({ ...prev, ...payload }));
         }
       } else {
-        // Sample mode: update the screen only, nothing is sent to the backend
         setAccount((prev) => ({ ...prev, ...payload }));
       }
 
@@ -288,7 +278,6 @@ export default function AccountSettingsPage({
         numberChanged ? "Contact number verified and updated." : "Account updated.",
       );
     } catch (err) {
-      // [BACKEND -> FRONTEND] Show validation or server error from backend
       setError(err?.message || "Failed to update account.");
     } finally {
       setIsSaving(false);
@@ -318,10 +307,8 @@ export default function AccountSettingsPage({
         onAction={handleBack}
       />
 
-      {/* Main Content */}
       <main className="flex-1 flex md:items-start justify-center px-5 pt-5 pb-10 md:py-8">
         <div className="w-full max-w-md md:max-w-2xl md:rounded-[28px] md:border md:border-neutral-200 md:bg-white md:p-8 md:shadow-sm">
-          {/* Mobile Circular Back Button */}
           <div className="mb-5 md:hidden">
             <BackButton onClick={handleBack} label="Back to profile" />
           </div>
@@ -330,7 +317,6 @@ export default function AccountSettingsPage({
             Account settings
           </h1>
 
-          {/* Shows only when VITE_USE_SAMPLE_DATA=true */}
           <SampleBanner />
 
           <MessageBanner type="error">{error}</MessageBanner>
@@ -338,7 +324,6 @@ export default function AccountSettingsPage({
             <MessageBanner type="success">{successMessage}</MessageBanner>
           )}
 
-          {/* [BACKEND -> FRONTEND] Read-only Verified Identity Rows */}
           <div className="space-y-4 pb-5 border-b border-neutral-200">
             <div>
               <p className="text-[15px] font-medium text-neutral-900">
@@ -359,7 +344,6 @@ export default function AccountSettingsPage({
             </div>
           </div>
 
-          {/* Editable Account Rows */}
           <div className="divide-y divide-neutral-100">
             <FieldRow
               id="edit-address"
@@ -427,7 +411,6 @@ export default function AccountSettingsPage({
               )}
             </FieldRow>
 
-            {/* [BACKEND -> FRONTEND] Age (read-only; auto-computed by backend from birthYear) */}
             <div className="py-4 flex items-center justify-between gap-4">
               <div>
                 <p className="text-[15px] font-medium text-neutral-900">Age</p>
@@ -460,7 +443,6 @@ export default function AccountSettingsPage({
             />
           </div>
 
-          {/* Reset Password Row */}
           <div className="border-t border-neutral-200 pt-4 flex items-center justify-between">
             <span className="text-[15px] font-medium text-neutral-900">
               Reset password

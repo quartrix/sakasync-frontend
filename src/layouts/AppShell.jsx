@@ -32,7 +32,6 @@ export default function AppShell() {
 
   return (
     <div className="min-h-dvh bg-white md:bg-[#f7f8f6] text-[#080808] flex flex-col">
-      {/* Desktop Top Navigation (md and up) */}
       <header className="hidden md:block border-b border-neutral-200 bg-white sticky top-0 z-20">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-8">
           <button
@@ -78,7 +77,6 @@ export default function AppShell() {
         <Outlet />
       </main>
 
-      {/* Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Bottom navigation"
         className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-neutral-200 bg-white/95 backdrop-blur-xs pb-[env(safe-area-inset-bottom)]"

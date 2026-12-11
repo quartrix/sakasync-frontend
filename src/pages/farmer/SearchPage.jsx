@@ -7,7 +7,6 @@ import { CloseIcon, SearchIcon } from "../../components/Icons";
 import { LoadingState, ErrorState } from "../../components/PageStates";
 import { formatRange, todayKey } from "../../utils/format";
 
-// Sample suggestions shown ONLY when VITE_USE_SAMPLE_DATA=true
 const SAMPLE_SUGGESTIONS = {
   equipment: [
     { id: "c1", name: "Tractors" },
@@ -58,12 +57,10 @@ function Stepper({ value, onChange, label }) {
 }
 
 export default function SearchPage({
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (getSearchSuggestions)
   onLoadSuggestions,
 }) {
   const navigate = useNavigate();
 
-  // [BACKEND -> FRONTEND] Suggested categories returned by the backend
   const [suggestions, setSuggestions] = useState(
     USE_SAMPLE_DATA ? SAMPLE_SUGGESTIONS : EMPTY_SUGGESTIONS,
   );
@@ -83,7 +80,6 @@ export default function SearchPage({
   const [endDate, setEndDate] = useState("");
   const [showCalendar, setShowCalendar] = useState(false);
 
-  // [FRONTEND <-> BACKEND] Fetch suggested categories
   useEffect(() => {
     if (!onLoadSuggestions || USE_SAMPLE_DATA) return;
 
@@ -97,9 +93,6 @@ export default function SearchPage({
         const data = await onLoadSuggestions();
 
         if (!cancelled) {
-          // [BACKEND -> FRONTEND]
-          // Expected: { equipment: [{ id, name }], pools: [{ id, name, unit }] }
-          // PROVISIONAL: confirm field names with backend teammate.
           setSuggestions({ ...EMPTY_SUGGESTIONS, ...data });
         }
       } catch (err) {
@@ -167,10 +160,6 @@ export default function SearchPage({
   const handleClose = () => navigate("/farmer/equipment");
 
   const handleSearch = () => {
-    // [FRONTEND -> BACKEND] The Explore page sends these as query filters:
-    // GET /api/equipment/explore?category=&quantity=&location=&startDate=&endDate=
-    // GET /api/pools/explore?category=&quantity=&location=
-    // PROVISIONAL: confirm filter names with backend teammate. The backend does the matching.
     const params = new URLSearchParams({
       tab: isEquipment ? "equipment" : "pools",
     });
@@ -189,7 +178,6 @@ export default function SearchPage({
 
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-80px)] w-full max-w-md flex-col bg-white px-5 pt-5 md:max-w-2xl md:bg-transparent md:pt-8">
-      {/* Close + Tabs */}
       <div className="mb-6 flex items-center gap-3">
         <button
           type="button"
@@ -223,7 +211,6 @@ export default function SearchPage({
         </div>
       </div>
 
-      {/* Shows only when VITE_USE_SAMPLE_DATA=true */}
       <SampleBanner className="mb-3" />
 
       {isLoading && <LoadingState message="Loading categories..." />}
@@ -241,7 +228,6 @@ export default function SearchPage({
             Categories
           </h1>
 
-          {/* Search categories */}
           <div className={`relative mt-4 ${CARD_CLASS}`}>
             <SearchIcon className="pointer-events-none absolute left-4 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-neutral-700" />
             <input
@@ -254,7 +240,6 @@ export default function SearchPage({
             />
           </div>
 
-          {/* Suggested */}
           <p className="mb-3 mt-6 text-sm text-neutral-600">Suggested</p>
 
           {visible.length === 0 ? (
@@ -317,7 +302,6 @@ export default function SearchPage({
             </div>
           )}
 
-          {/* Location */}
           <label
             className={`mt-6 flex items-center justify-between gap-4 px-4 py-4 ${CARD_CLASS}`}
           >
@@ -367,7 +351,6 @@ export default function SearchPage({
             </div>
           )}
 
-          {/* Actions */}
           <div className="mt-8 flex items-center justify-between gap-4 pb-6">
             <button
               type="button"

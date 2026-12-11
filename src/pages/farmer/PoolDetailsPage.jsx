@@ -17,7 +17,6 @@ import {
 } from "../../components/PageStates";
 import { formatDay, formatPeso, formatPesoWhole } from "../../utils/format";
 
-// Sample pool shown ONLY when VITE_USE_SAMPLE_DATA=true
 const SAMPLE_POOL = {
   id: "sample-1",
   name: "Rice Saplings",
@@ -50,11 +49,8 @@ const friendlyError = (err, fallback) =>
     : err?.message || fallback;
 
 export default function PoolDetailsPage({
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (getPoolDetail)
   onLoadPoolDetail,
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (getPoolQuote)
   onGetQuote,
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (joinPool)
   onJoinPool,
 }) {
   const navigate = useNavigate();
@@ -63,7 +59,6 @@ export default function PoolDetailsPage({
 
   const { poolId } = useParams();
 
-  // [BACKEND -> FRONTEND] Pool details returned by the backend
   const [pool, setPool] = useState(USE_SAMPLE_DATA ? SAMPLE_POOL : null);
   const [isLoading, setIsLoading] = useState(
     Boolean(onLoadPoolDetail) && !USE_SAMPLE_DATA,
@@ -75,7 +70,6 @@ export default function PoolDetailsPage({
     USE_SAMPLE_DATA ? SAMPLE_POOL.minOrder : 0,
   );
 
-  // [BACKEND -> FRONTEND] Quote: { totalPrice }
   const [quote, setQuote] = useState(null);
   const [isQuoting, setIsQuoting] = useState(false);
   const [quoteError, setQuoteError] = useState("");
@@ -85,7 +79,6 @@ export default function PoolDetailsPage({
   const [isSlow, setIsSlow] = useState(false);
   const [joinError, setJoinError] = useState("");
 
-  // [FRONTEND <-> BACKEND] Fetch one bulk pool by id
   useEffect(() => {
     if (!onLoadPoolDetail || USE_SAMPLE_DATA) return;
 
@@ -99,13 +92,6 @@ export default function PoolDetailsPage({
         const data = await onLoadPoolDetail(poolId);
 
         if (!cancelled) {
-          // [BACKEND -> FRONTEND]
-          // Expected: { id, name, unit, unitLabel, pricePerUnit, closesAt,
-          //   currentQuantity, targetQuantity, percent, remainingQuantity,
-          //   minOrder, orderStep, maxOrder, organizerName, organizerLocation,
-          //   imageUrl, isOpen }
-          // PROVISIONAL: confirm field names with backend teammate.
-          // Progress, percent and remaining are all computed by the backend.
           const record = data?.pool || data;
           if (record && record.id) {
             setPool(record);
@@ -131,7 +117,6 @@ export default function PoolDetailsPage({
     };
   }, [onLoadPoolDetail, poolId, reloadKey]);
 
-  // [FRONTEND <-> BACKEND] Ask the backend for the order total whenever the quantity changes
   useEffect(() => {
     if (!pool || !quantity) return;
 
@@ -150,9 +135,6 @@ export default function PoolDetailsPage({
     setQuote(null);
     setQuoteError("");
 
-    // [FRONTEND -> BACKEND] POST /api/pools/quote  { poolId, quantity }
-    // [BACKEND -> FRONTEND] { totalPrice }
-    // PROVISIONAL: confirm with backend teammate. The total is backend-owned.
     onGetQuote({ poolId: pool.id, quantity })
       .then((result) => {
         if (!cancelled) setQuote(result);
@@ -189,8 +171,6 @@ export default function PoolDetailsPage({
     if (isSubmitting || isQuoting || !pool || !quote) return;
     setJoinError("");
 
-    // Design preview (VITE_USE_SAMPLE_DATA=true in .env): nothing is saved.
-    // These "after joining" numbers are fake preview data only.
     if (USE_SAMPLE_DATA) {
       navigate("/farmer/pool-joined", {
         replace: true,
@@ -220,11 +200,6 @@ export default function PoolDetailsPage({
     const slowTimer = setTimeout(() => setIsSlow(true), 4000);
 
     try {
-      // [FRONTEND <-> BACKEND] POST /api/pools/join  { poolId, quantity }
-      // [BACKEND -> FRONTEND] { id, status, totalPrice,
-      //   pool: { currentQuantity, targetQuantity, percent } }
-      // PROVISIONAL: confirm with backend teammate. The backend re-checks that the
-      // pool is open and recomputes the price; the total shown here is never trusted.
       const result = await onJoinPool({ poolId: pool.id, quantity });
 
       navigate("/farmer/pool-joined", {
@@ -241,7 +216,6 @@ export default function PoolDetailsPage({
         },
       });
     } catch (err) {
-      // [BACKEND -> FRONTEND] e.g. "This bulk order is already full."
       setJoinError(
         friendlyError(err, "Could not join this bulk order. Please try again."),
       );
@@ -340,7 +314,6 @@ export default function PoolDetailsPage({
             <>
               <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-8">
               <div className="lg:overflow-hidden lg:rounded-[28px] lg:border lg:border-neutral-200 lg:bg-white">
-              {/* Photo Hero */}
               <PhotoFrame
                 src={pool.imageUrl}
                 alt={pool.name}
@@ -354,11 +327,9 @@ export default function PoolDetailsPage({
                 />
               </PhotoFrame>
 
-              {/* Content Card */}
               <div className="relative -mt-6 flex-1 rounded-t-3xl bg-white px-5 pb-6 pt-6 lg:mt-0 lg:rounded-none lg:px-8 lg:pb-8">
                 <SampleBanner message="Sample data (nothing will be saved)" />
 
-                {/* Title */}
                 <div className="text-center">
                   <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-[#080808] lg:text-[28px]">
                     {pool.name}
@@ -373,7 +344,6 @@ export default function PoolDetailsPage({
                   )}
                 </div>
 
-                {/* [BACKEND -> FRONTEND] Group progress (all numbers from the backend) */}
                 <PoolProgress
                   className="mt-5"
                   currentQuantity={pool.currentQuantity}
@@ -389,7 +359,6 @@ export default function PoolDetailsPage({
                   )}
                 </PoolProgress>
 
-                {/* Organizer */}
                 {pool.organizerName && (
                   <div className="mt-5 border-b border-neutral-200 pb-4 lg:border-b-0 lg:pb-0">
                     <p className="text-xs text-neutral-500">Organized by</p>

@@ -4,8 +4,8 @@ import gardenArtwork from "../../assets/landing-icon.jpeg";
 import { USE_SAMPLE_DATA } from "../../config";
 
 // Where each role lands after a successful login
-const FARMER_HOME = "/farmer/equipment"; // change to "/farmer/equipment" once the Explore page exists
-const ADMIN_HOME = "/admin/dashboard"; // admin pages are not built yet
+const FARMER_HOME = "/farmer/equipment";
+const ADMIN_HOME = "/admin/dashboard";
 
 // Renders the farmer and admin versions stacked in the same grid cell.
 // The hidden one still takes up space, so the block is always as tall as the
@@ -24,7 +24,6 @@ function RoleSwap({ isFarmer, farmer, admin, className = "" }) {
 }
 
 export default function LoginPage({
-  // [FRONTEND -> BACKEND] Async function passed from App.jsx (loginUser from src/services/apiClient.js)
   onLogin,
   onResetPassword,
   onRegister,
@@ -61,8 +60,6 @@ export default function LoginPage({
     if (isSubmitting) return;
     setError("");
 
-    // [FRONTEND -> BACKEND] Data collected from the login form
-    // Sent as POST /api/auth/login { role, identifier, password, rememberId } by loginUser in apiClient.js
     const payload = {
       role,
       identifier: identifier.trim(),
@@ -70,7 +67,6 @@ export default function LoginPage({
       rememberId,
     };
 
-    // Design preview (VITE_USE_SAMPLE_DATA=true in .env): skip the backend completely
     if (USE_SAMPLE_DATA) {
       navigate(isFarmer ? FARMER_HOME : ADMIN_HOME);
       return;
@@ -88,16 +84,11 @@ export default function LoginPage({
     const slowTimer = setTimeout(() => setIsSlow(true), 4000);
 
     try {
-      // [FRONTEND <-> BACKEND] Send credentials to backend and wait for verification.
-      // Expected backend response: { token, user: { role: "farmer" | "admin", ... } }
-      // loginUser in apiClient.js saves the token to localStorage.
       const response = await onLogin(payload);
 
-      // [BACKEND -> FRONTEND] Redirect based on the role confirmed by the backend
       const verifiedRole = response?.user?.role || role;
       navigate(verifiedRole === "admin" ? ADMIN_HOME : FARMER_HOME);
     } catch (err) {
-      // [BACKEND -> FRONTEND] Show the error message returned by the backend (e.g., wrong password)
       // A TypeError from fetch means the server could not be reached at all
       setError(
         err instanceof TypeError
@@ -129,7 +120,6 @@ export default function LoginPage({
 
   return (
     <div className="min-h-dvh bg-white md:bg-[#f7f8f6] text-[#080808] flex flex-col">
-      {/* Top Brand Bar (matches LandingPage) */}
       <header className="mx-auto flex h-20 w-full max-w-5xl shrink-0 items-center justify-between px-6 sm:px-9">
         <button
           type="button"
@@ -147,13 +137,11 @@ export default function LoginPage({
         </button>
       </header>
 
-      {/* Main Content */}
       <main className="flex-1 flex items-center justify-center px-6 py-4 md:py-10">
         <div className="w-full max-w-md md:max-w-4xl md:grid md:grid-cols-2 md:overflow-hidden md:rounded-[28px] md:border md:border-[#1b1b1b] md:bg-white md:shadow-sm">
           {/* Left Column: Login Form */}
           <div className="flex flex-col justify-between py-4 md:p-10 lg:p-12">
             <div>
-              {/* Role Toggle */}
               <div className="mb-7 inline-flex w-full rounded-[10px] border border-black bg-[#f5f5f3] p-1 text-xs font-semibold">
                 <button
                   type="button"
@@ -207,7 +195,6 @@ export default function LoginPage({
               />
 
               <form onSubmit={handleSubmit} className="mt-7 space-y-5">
-                {/* Farmer ID / Admin ID */}
                 <div>
                   <label
                     htmlFor="user-identifier"
@@ -231,7 +218,6 @@ export default function LoginPage({
                   />
                 </div>
 
-                {/* Password */}
                 <div>
                   <label
                     htmlFor="password"
@@ -264,8 +250,7 @@ export default function LoginPage({
                   </div>
                 </div>
 
-                {/* [BACKEND -> FRONTEND] Login error from backend, or a "server waking up" note.
-                    The line is always rendered so the form doesn't jump when a message appears. */}
+                {/* Always rendered so the form doesn't jump when a message appears */}
                 <p
                   role={error ? "alert" : "status"}
                   className={`min-h-4 text-xs font-medium ${
@@ -278,7 +263,6 @@ export default function LoginPage({
                       : "")}
                 </p>
 
-                {/* Remember ID & Reset password */}
                 <div className="flex items-center justify-between pt-0.5">
                   <label
                     htmlFor="remember-id"
@@ -305,7 +289,6 @@ export default function LoginPage({
                   </button>
                 </div>
 
-                {/* Submit */}
                 <div className="pt-2">
                   <button
                     type="submit"

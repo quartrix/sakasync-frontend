@@ -6,8 +6,6 @@ import StatusBadge from "../../components/StatusBadge";
 import DataTable from "../../components/DataTable";
 import { LoadingState, ErrorState } from "../../components/PageStates";
 
-// Sample data shown ONLY when VITE_USE_SAMPLE_DATA=true.
-// The match results and totals here are fake preview values.
 const SAMPLE_FARMERS = {
   pending: [
     {
@@ -86,7 +84,6 @@ const formatSubmitted = (value) => {
 };
 
 export default function VerificationsPage({
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (getAdminFarmers)
   onLoadFarmers,
 }) {
   const [tab, setTab] = useState("pending");
@@ -95,7 +92,6 @@ export default function VerificationsPage({
   const [sort, setSort] = useState("oldest");
   const [page, setPage] = useState(1);
 
-  // [BACKEND -> FRONTEND] { farmers, total, page, totalPages, counts }
   const [result, setResult] = useState(EMPTY_RESULT);
   const [counts, setCounts] = useState(USE_SAMPLE_DATA ? SAMPLE_COUNTS : {});
   const [isLoading, setIsLoading] = useState(
@@ -113,7 +109,6 @@ export default function VerificationsPage({
     return () => clearTimeout(timer);
   }, [searchText]);
 
-  // [FRONTEND <-> BACKEND] Fetch one page of farmer accounts
   useEffect(() => {
     if (!onLoadFarmers || USE_SAMPLE_DATA) return;
 
@@ -124,12 +119,6 @@ export default function VerificationsPage({
         setIsLoading(true);
         setError("");
 
-        // [FRONTEND -> BACKEND] GET /api/admin/farmers?status=&search=&sort=&page=
-        // [BACKEND -> FRONTEND] { farmers: [{ id, fullName, registryId, registryResult,
-        //   registryMatch, submittedAt }], total, page, totalPages,
-        //   counts: { pending, approved, rejected } }
-        // PROVISIONAL: confirm field names with backend teammate.
-        // KYC matching, search, sorting, paging and counts are all backend work.
         const data = await onLoadFarmers({ status: tab, search, sort, page });
 
         if (!cancelled) {
@@ -201,7 +190,6 @@ export default function VerificationsPage({
       key: "registryResult",
       header: "Registry result",
       render: (f) => (
-        // The result text comes from the backend; this only picks the badge color
         <StatusBadge
           status={f.registryMatch ? "neutral" : "pending"}
           label={f.registryResult}
@@ -237,7 +225,6 @@ export default function VerificationsPage({
         Review farmer registrations against the official registry.
       </p>
 
-      {/* Tabs */}
       <div
         className="mt-6 flex gap-6 border-b border-neutral-200"
         role="tablist"
@@ -265,7 +252,6 @@ export default function VerificationsPage({
         })}
       </div>
 
-      {/* Search + sort */}
       <div className="mt-5 flex items-stretch gap-3">
         <div className="relative flex-1">
           <label
@@ -295,10 +281,8 @@ export default function VerificationsPage({
         </button>
       </div>
 
-      {/* Shows only when VITE_USE_SAMPLE_DATA=true */}
       <SampleBanner className="mt-4" />
 
-      {/* Table card */}
       <section className="mt-5 overflow-hidden rounded-2xl border border-neutral-200 bg-white">
         <h2 className="px-6 pb-4 pt-6 text-base font-semibold text-neutral-900">
           {activeTab.title}

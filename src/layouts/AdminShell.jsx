@@ -15,7 +15,6 @@ import {
   UserCheck,
 } from "lucide-react";
 
-// Sample summary shown ONLY when VITE_USE_SAMPLE_DATA=true
 const SAMPLE_SUMMARY = {
   adminName: "Ana Reyes",
   badges: { farmers: 6, reservations: 4, pools: 3 },
@@ -85,7 +84,6 @@ function SidebarContent({ summary, onLogout }) {
               {section.group}
             </p>
             {section.items.map((item) => {
-              // [BACKEND -> FRONTEND] Badge counts come from the backend summary
               const count = item.badge ? Number(badges[item.badge]) || 0 : 0;
               return (
                 <NavLink
@@ -139,27 +137,22 @@ function SidebarContent({ summary, onLogout }) {
 }
 
 export default function AdminShell({
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (getAdminSummary)
   onLoadSummary,
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (logoutUser)
   onLogout,
 }) {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // [BACKEND -> FRONTEND] { adminName, badges: { farmers, reservations, pools } }
   const [summary, setSummary] = useState(
     USE_SAMPLE_DATA ? SAMPLE_SUMMARY : null,
   );
   const [menuOpen, setMenuOpen] = useState(false);
 
-  // [FRONTEND <-> BACKEND] Fetch the admin's name and the sidebar badge counts
   useEffect(() => {
     if (!onLoadSummary || USE_SAMPLE_DATA) return;
 
     let cancelled = false;
 
-    // PROVISIONAL: confirm field names with backend teammate.
     // If this fails the sidebar still works, just without name and badges.
     onLoadSummary()
       .then((data) => {
@@ -186,7 +179,6 @@ export default function AdminShell({
 
   const handleLogout = async () => {
     try {
-      // [FRONTEND -> BACKEND] POST /api/auth/logout
       if (!USE_SAMPLE_DATA) await onLogout?.();
     } finally {
       localStorage.removeItem("token");
@@ -210,12 +202,10 @@ export default function AdminShell({
 
   return (
     <div className="min-h-dvh bg-[#f7f8f6] text-[#080808] md:flex">
-      {/* Desktop sidebar */}
       <aside className="hidden border-r border-neutral-200 bg-white md:sticky md:top-0 md:block md:h-dvh md:w-60 md:shrink-0">
         <SidebarContent summary={summary} onLogout={handleLogout} />
       </aside>
 
-      {/* Mobile drawer */}
       {menuOpen && (
         <div className="fixed inset-0 z-50 md:hidden">
           <div
@@ -237,7 +227,6 @@ export default function AdminShell({
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Top bar */}
         <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-neutral-200 bg-white px-5 md:px-8">
           <div className="flex items-center gap-3">
             <button

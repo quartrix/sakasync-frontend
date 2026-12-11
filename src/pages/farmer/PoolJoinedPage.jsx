@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import joinedIcon from "../../assets/success-icon.png"; // <- change to your icon file
+import joinedIcon from "../../assets/success-icon.png";
 import PoolProgress from "../../components/PoolProgress";
 import TopBar from "../../components/TopBar";
 import PhotoFrame from "../../components/PhotoFrame";
@@ -14,7 +14,6 @@ export default function PoolJoinedPage() {
   const location = useLocation();
 
   // Set by PoolDetailsPage after the backend accepted the join request.
-  // [BACKEND -> FRONTEND] { pool, quantity, totalPrice, poolStatus: { currentQuantity, targetQuantity, percent } }
   const joined = location.state;
   const pool = joined?.pool;
   const poolStatus = joined?.poolStatus;
@@ -53,7 +52,6 @@ export default function PoolJoinedPage() {
 
       <main className="flex-1 flex justify-center md:items-start md:py-6">
         <div className="relative w-full max-w-md bg-white px-5 pb-6 pt-4 md:max-w-xl md:rounded-[28px] md:border md:border-neutral-200 md:p-8 md:shadow-sm">
-          {/* Close */}
           <div className="flex justify-end">
             <button
               type="button"
@@ -65,7 +63,6 @@ export default function PoolJoinedPage() {
             </button>
           </div>
 
-          {/* Heading */}
           <div className="flex flex-col items-center text-center">
             <img src={joinedIcon} alt="" className="h-14 w-14 object-contain" />
             <h1 className="mt-3 text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[#080808]">
@@ -84,7 +81,6 @@ export default function PoolJoinedPage() {
             className="mt-4"
           />
 
-          {/* Order summary */}
           <div className="mt-5 rounded-2xl border border-neutral-200 p-4">
             <div className="flex items-center gap-3">
               <PhotoFrame
@@ -103,7 +99,6 @@ export default function PoolJoinedPage() {
               </div>
             </div>
 
-            {/* [BACKEND -> FRONTEND] Order total */}
             <div className="mt-3 flex items-center justify-between border-t border-neutral-200 pt-3">
               <span className="text-xs text-neutral-700">Order total</span>
               <span className="text-lg font-bold text-neutral-900">
@@ -125,7 +120,6 @@ export default function PoolJoinedPage() {
             )}
           </div>
 
-          {/* [BACKEND -> FRONTEND] Group progress after joining */}
           {poolStatus && (
             <PoolProgress
               className="mt-4"
@@ -146,7 +140,6 @@ export default function PoolJoinedPage() {
             </PoolProgress>
           )}
 
-          {/* Actions */}
           <button
             type="button"
             onClick={goToOrders}
@@ -164,7 +157,6 @@ export default function PoolJoinedPage() {
         </div>
       </main>
 
-      {/* Success modal */}
       {showModal && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-5"

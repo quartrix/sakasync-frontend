@@ -10,7 +10,6 @@ import {
   EmptyState,
 } from "../../components/PageStates";
 
-// Sample notifications shown ONLY when VITE_USE_SAMPLE_DATA=true
 const SAMPLE_NOTIFICATIONS = [
   {
     id: "sample-1",
@@ -30,13 +29,10 @@ const SAMPLE_NOTIFICATIONS = [
 ];
 
 export default function NotificationsPage({
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (getFarmerNotifications)
   onLoadNotifications,
-  // [FRONTEND -> BACKEND] Callbacks from apiClient.js (markNotificationRead / markAllNotificationsRead)
   onMarkRead,
   onMarkAllRead,
 }) {
-  // [BACKEND -> FRONTEND] Stores notification records returned by backend
   const [notifications, setNotifications] = useState(
     USE_SAMPLE_DATA ? SAMPLE_NOTIFICATIONS : [],
   );
@@ -47,7 +43,6 @@ export default function NotificationsPage({
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
-  // [FRONTEND <-> BACKEND] Fetch authenticated farmer notifications
   useEffect(() => {
     if (!onLoadNotifications || USE_SAMPLE_DATA) return;
 
@@ -61,10 +56,6 @@ export default function NotificationsPage({
         const data = await onLoadNotifications();
 
         if (!cancelled) {
-          // [BACKEND -> FRONTEND]
-          // Expected response: { notifications: [...] }
-          // Each record: { id, title, message, isRead, createdAt }
-          // PROVISIONAL: confirm field names with backend teammate
           const records = Array.isArray(data)
             ? data
             : data?.notifications || [];
@@ -127,7 +118,6 @@ export default function NotificationsPage({
 
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-80px)] w-full max-w-md flex-col bg-white px-5 pt-5 md:max-w-2xl md:bg-transparent md:pt-8">
-      {/* Page Header */}
       <div className="mb-5 flex items-end justify-between gap-3">
         <div>
           <h1 className="text-[26px] font-bold tracking-[-0.02em] text-[#080808]">
@@ -157,7 +147,6 @@ export default function NotificationsPage({
         </p>
       )}
 
-      {/* Shows only when VITE_USE_SAMPLE_DATA=true */}
       <SampleBanner className="mb-3" />
 
       {isLoading && <LoadingState message="Loading notifications..." />}

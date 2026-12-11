@@ -13,7 +13,6 @@ import {
   EmptyState,
 } from "../../components/PageStates";
 
-// Sample options shown ONLY when VITE_USE_SAMPLE_DATA=true
 const SAMPLE_OPTIONS = { canRequestPool: true };
 
 // A TypeError from fetch means the server could not be reached at all
@@ -23,14 +22,11 @@ const friendlyError = (err, fallback) =>
     : err?.message || fallback;
 
 export default function RequestPoolPage({
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (getPoolRequestOptions)
   onLoadOptions,
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (createPoolRequest)
   onSubmit,
 }) {
   const goBack = useGoBack("/farmer/equipment");
 
-  // [BACKEND -> FRONTEND] { canRequestPool }
   const [options, setOptions] = useState(
     USE_SAMPLE_DATA ? SAMPLE_OPTIONS : null,
   );
@@ -46,7 +42,6 @@ export default function RequestPoolPage({
   const [formError, setFormError] = useState("");
   const [sent, setSent] = useState(false);
 
-  // [FRONTEND <-> BACKEND] Ask the backend whether this account may request a pool
   useEffect(() => {
     if (!onLoadOptions || USE_SAMPLE_DATA) return;
 
@@ -57,9 +52,6 @@ export default function RequestPoolPage({
         setIsLoading(true);
         setError("");
 
-        // [FRONTEND -> BACKEND] GET /api/pools/request-options
-        // [BACKEND -> FRONTEND] { canRequestPool }
-        // PROVISIONAL: confirm with backend teammate.
         // Only members can request a pool. The backend decides this and rejects
         // non-members on submit as well; hiding things here is not security.
         const data = await onLoadOptions();
@@ -92,7 +84,6 @@ export default function RequestPoolPage({
     }
     setFormError("");
 
-    // Design preview (VITE_USE_SAMPLE_DATA=true in .env): nothing is sent
     if (USE_SAMPLE_DATA) {
       setSent(true);
       return;
@@ -110,15 +101,9 @@ export default function RequestPoolPage({
     const slowTimer = setTimeout(() => setIsSlow(true), 4000);
 
     try {
-      // [FRONTEND <-> BACKEND] POST /api/pools/requests  { name }
-      // [BACKEND -> FRONTEND] { id, status }
-      // PROVISIONAL: confirm with backend teammate. The backend checks the farmer is a
-      // member and saves the request as pending. The admin sets quantity, price,
-      // closing date and supplier later.
       await onSubmit({ name: productName });
       setSent(true);
     } catch (err) {
-      // [BACKEND -> FRONTEND] e.g. "Only members can request a pool."
       setFormError(
         friendlyError(err, "Could not send the request. Please try again."),
       );

@@ -12,7 +12,6 @@ import {
   EmptyState,
 } from "../../components/PageStates";
 
-// Sample data shown ONLY when VITE_USE_SAMPLE_DATA=true
 const SAMPLE_EQUIPMENT = {
   categories: [
     { id: "c1", name: "Farm tractors", imageUrl: "" },
@@ -168,16 +167,12 @@ function Section({ title, hasItems, children }) {
 }
 
 export default function EquipmentListPage({
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (getEquipmentExplore)
   onLoadEquipment,
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (getPoolsExplore)
   onLoadPools,
-  // [FRONTEND -> BACKEND] Optional callback to save a favorite (not in apiClient.js yet)
   onToggleFavorite,
 }) {
   const navigate = useNavigate();
 
-  // [BACKEND -> FRONTEND] Equipment and pool records returned by the backend
   const [equipment, setEquipment] = useState(
     USE_SAMPLE_DATA ? SAMPLE_EQUIPMENT : EMPTY_EQUIPMENT,
   );
@@ -202,7 +197,6 @@ export default function EquipmentListPage({
     initialTab === "equipment" || initialTab === "pools" ? initialTab : "all",
   );
 
-  // [FRONTEND <-> BACKEND] Fetch equipment and bulk-pool listings
   useEffect(() => {
     if ((!onLoadEquipment && !onLoadPools) || USE_SAMPLE_DATA) return;
 
@@ -222,14 +216,6 @@ export default function EquipmentListPage({
         ]);
 
         if (!cancelled) {
-          // [BACKEND -> FRONTEND]
-          // Equipment: { categories: [{ id, name, imageUrl }],
-          //              popular: [{ id, name, pricePerDay, rating, imageUrl, isFavorite }],
-          //              sections: [{ id, title, items: [same as popular] }] }
-          // Pools: { open: [...], recommended: [{ id, name, price, unit, closesAt,
-          //          currentQuantity, targetQuantity, imageUrl }] }
-          // PROVISIONAL: confirm field names with backend teammate.
-          // Popular / recommended / totals are all decided by the backend.
           setEquipment({ ...EMPTY_EQUIPMENT, ...equipmentData });
           setPools({ ...EMPTY_POOLS, ...poolData });
           setFavoriteIds(
@@ -270,8 +256,6 @@ export default function EquipmentListPage({
     if (USE_SAMPLE_DATA || !onToggleFavorite) return;
 
     try {
-      // [FRONTEND -> BACKEND] Save the favorite choice (endpoint not defined yet)
-      // ASSUMED: confirm with backend teammate
       await onToggleFavorite(id, !wasFavorite);
     } catch {
       // Undo the heart if the backend rejected it
@@ -328,7 +312,6 @@ export default function EquipmentListPage({
 
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-80px)] w-full max-w-md flex-col bg-white px-5 pt-5 md:max-w-5xl md:px-8 md:pt-8">
-      {/* Search Bar */}
       <div className="mb-4 flex items-center gap-3">
         <button
           type="button"
@@ -352,7 +335,6 @@ export default function EquipmentListPage({
         </div>
       </div>
 
-      {/* Tabs */}
       <div className="mb-5 flex items-end justify-between" role="tablist">
         {TABS.map((tab) => {
           const isActive = activeTab === tab.key;
@@ -375,7 +357,6 @@ export default function EquipmentListPage({
         })}
       </div>
 
-      {/* Shows only when VITE_USE_SAMPLE_DATA=true */}
 
       {!isLoading &&
         !error &&

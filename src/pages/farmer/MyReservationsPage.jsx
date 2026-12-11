@@ -9,7 +9,6 @@ import {
   EmptyState,
 } from "../../components/PageStates";
 
-// Sample data shown ONLY when VITE_USE_SAMPLE_DATA=true
 const SAMPLE_RESERVATIONS = [
   {
     id: "sample-1",
@@ -48,10 +47,8 @@ const formatDate = (date) => {
 };
 
 export default function MyReservationsPage({
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (getFarmerReservations)
   onLoadReservations,
 }) {
-  // [BACKEND -> FRONTEND] Stores upcoming reservation records returned by backend
   const [reservations, setReservations] = useState(
     USE_SAMPLE_DATA ? SAMPLE_RESERVATIONS : [],
   );
@@ -62,7 +59,6 @@ export default function MyReservationsPage({
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
-  // [FRONTEND <-> BACKEND] Fetch the authenticated farmer's upcoming reservations
   useEffect(() => {
     if (!onLoadReservations || USE_SAMPLE_DATA) return;
 
@@ -76,10 +72,6 @@ export default function MyReservationsPage({
         const data = await onLoadReservations();
 
         if (!cancelled) {
-          // [BACKEND -> FRONTEND]
-          // Expected response: { reservations: [...] }
-          // Each record: { id, equipmentName, reservationDate, cooperativeName, location, imageUrl }
-          // ASSUMED: confirm field names with backend teammate
           const records = Array.isArray(data) ? data : data?.reservations || [];
 
           setReservations(records);
@@ -106,7 +98,6 @@ export default function MyReservationsPage({
 
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-80px)] w-full max-w-md flex-col bg-white px-5 pt-5 md:max-w-2xl md:bg-transparent md:pt-8">
-      {/* Page Header */}
       <div className="mb-5 flex items-center gap-4">
         <button
           type="button"
@@ -121,7 +112,6 @@ export default function MyReservationsPage({
         </h1>
       </div>
 
-      {/* Shows only when VITE_USE_SAMPLE_DATA=true */}
       <SampleBanner className="mb-3" />
 
       {isLoading && <LoadingState message="Loading reservations..." />}

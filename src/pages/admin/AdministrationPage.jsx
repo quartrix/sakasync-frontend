@@ -48,8 +48,6 @@ const SECTIONS = [
 ];
 
 export default function AdministrationPage() {
-  // [BACKEND -> FRONTEND] The admin's name comes from AdminShell, which loads it
-  // from getAdminSummary. No extra request is made here.
   const { summary, onLogout } = useOutletContext() || {};
 
   return (
@@ -61,7 +59,6 @@ export default function AdministrationPage() {
         Manage the SakaSync administrator workspace.
       </p>
 
-      {/* Shows only when VITE_USE_SAMPLE_DATA=true */}
       <SampleBanner className="mt-4" />
 
       {/* Workspace (no cooperative name: registration does not collect one) */}
@@ -88,7 +85,6 @@ export default function AdministrationPage() {
         </div>
       </section>
 
-      {/* Manage operations */}
       <section className={`${CARD} mt-5 overflow-hidden`}>
         <h2 className="px-6 pb-4 pt-6 text-base font-semibold text-neutral-900">
           Manage operations

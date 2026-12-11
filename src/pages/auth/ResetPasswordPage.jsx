@@ -36,11 +36,8 @@ const friendlyError = (err, fallback) =>
     : err?.message || fallback;
 
 export default function ResetPasswordPage({
-  // [FRONTEND -> BACKEND] Step 1: requestPasswordReset (apiClient.js) sends ID + contact number to trigger SMS OTP
   onRequestReset,
-  // [FRONTEND -> BACKEND] Step 2: verifyResetCode (apiClient.js) verifies the 6-digit code
   onVerifyResetCode,
-  // [FRONTEND -> BACKEND] Step 3: completePasswordReset (apiClient.js) saves the new password
   onCompleteReset,
   onBackToLogin,
 }) {
@@ -62,7 +59,6 @@ export default function ResetPasswordPage({
   const [resendSeconds, setResendSeconds] = useState(RESEND_COOLDOWN_SECONDS);
   const inputRefs = useRef([]);
 
-  // [BACKEND -> FRONTEND] Optional reset token returned by the backend after OTP verification
   const [resetToken, setResetToken] = useState("");
 
   // Step 3: new password fields
@@ -72,7 +68,6 @@ export default function ResetPasswordPage({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSlow, setIsSlow] = useState(false);
-  // [BACKEND -> FRONTEND] Validation or backend error message
   const [error, setError] = useState("");
   const [imageFailed, setImageFailed] = useState(false);
 
@@ -155,7 +150,6 @@ export default function ResetPasswordPage({
 
     setError("");
 
-    // Design preview (VITE_USE_SAMPLE_DATA=true in .env): skip the backend completely
     if (!USE_SAMPLE_DATA) {
       if (!onRequestReset) {
         setError("Password reset is not connected to the server yet.");
@@ -164,8 +158,6 @@ export default function ResetPasswordPage({
 
       try {
         await runRequest(() =>
-          // [FRONTEND <-> BACKEND] POST /api/auth/reset-password  { role, identifier, contactNumber }
-          // Backend validates the account + contactNumber and sends a 6-digit SMS via Semaphore.
           onRequestReset({
             role,
             identifier: trimmedId,
@@ -173,7 +165,6 @@ export default function ResetPasswordPage({
           }),
         );
       } catch (err) {
-        // [BACKEND -> FRONTEND] Show error returned by the backend
         setError(friendlyError(err, "Something went wrong. Please try again."));
         return;
       }
@@ -238,7 +229,6 @@ export default function ResetPasswordPage({
 
       try {
         await runRequest(() =>
-          // [FRONTEND <-> BACKEND] Re-triggers the SMS OTP via POST /api/auth/reset-password
           onRequestReset({
             role,
             identifier: identifier.trim(),
@@ -272,8 +262,6 @@ export default function ResetPasswordPage({
       }
 
       try {
-        // [FRONTEND <-> BACKEND] POST /api/auth/verify-reset-code  { role, identifier, contactNumber, code }
-        // [BACKEND -> FRONTEND] Optionally returns { resetToken }
         const response = await runRequest(() =>
           onVerifyResetCode({
             role,
@@ -288,7 +276,6 @@ export default function ResetPasswordPage({
           setResetToken(response.resetToken);
         }
       } catch (err) {
-        // [BACKEND -> FRONTEND] Invalid or expired code message from the backend
         setError(friendlyError(err, "Invalid or expired verification code."));
         return;
       }
@@ -322,9 +309,6 @@ export default function ResetPasswordPage({
 
       try {
         await runRequest(() =>
-          // [FRONTEND <-> BACKEND] POST /api/auth/complete-reset
-          // { role, identifier, contactNumber, code, resetToken, newPassword }
-          // Backend hashes newPassword and updates the account.
           onCompleteReset({
             role,
             identifier: identifier.trim(),
@@ -335,7 +319,6 @@ export default function ResetPasswordPage({
           }),
         );
       } catch (err) {
-        // [BACKEND -> FRONTEND] Show error returned by the backend
         setError(
           friendlyError(err, "Could not update password. Please try again."),
         );
@@ -369,7 +352,6 @@ export default function ResetPasswordPage({
 
   return (
     <div className="min-h-dvh bg-white md:bg-[#f7f8f6] text-[#080808] flex flex-col">
-      {/* Desktop Brand Bar */}
       <header className="hidden md:flex mx-auto h-20 w-full max-w-5xl shrink-0 items-center justify-between px-9">
         <button
           type="button"
@@ -388,13 +370,10 @@ export default function ResetPasswordPage({
         </button>
       </header>
 
-      {/* Main Content */}
       <main className="flex-1 flex md:items-center justify-center px-6 pt-6 pb-8 md:py-10">
         <div className="w-full max-w-md md:max-w-4xl md:grid md:grid-cols-2 md:overflow-hidden md:rounded-[28px] md:border md:border-[#1b1b1b] md:bg-white md:shadow-sm">
-          {/* Left Column */}
           <div className="flex flex-col justify-between md:p-10 lg:p-12">
             <div>
-              {/* Mobile Circular Back Button */}
               {step !== "done" && (
                 <div className="mb-7 md:hidden">
                   <button
@@ -522,7 +501,6 @@ export default function ResetPasswordPage({
                       Verification code
                     </span>
 
-                    {/* [FRONTEND -> BACKEND] 6-digit OTP collected and sent as `code` */}
                     <div
                       className="grid grid-cols-6 gap-2 sm:gap-2.5"
                       onPaste={handleDigitPaste}
@@ -549,7 +527,6 @@ export default function ResetPasswordPage({
                       ))}
                     </div>
 
-                    {/* Resend Row */}
                     <div className="mt-4 flex items-center justify-between text-xs sm:text-[13px]">
                       <span className="text-[#60605d]">
                         Didn&apos;t receive a code?

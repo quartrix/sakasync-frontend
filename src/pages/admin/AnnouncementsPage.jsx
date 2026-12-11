@@ -8,7 +8,6 @@ const CARD = "rounded-2xl border border-neutral-200 bg-white";
 const FIELD =
   "w-full rounded-lg border border-neutral-300 bg-transparent px-4 py-3 text-sm text-neutral-900 placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-[#286c34]/20";
 
-// Sample data shown ONLY when VITE_USE_SAMPLE_DATA=true. Fake preview text.
 const SAMPLE_ANNOUNCEMENTS = [
   {
     id: "s1",
@@ -65,7 +64,6 @@ const formatWhen = (iso) =>
   });
 
 export default function AnnouncementsPage({
-  // [FRONTEND -> BACKEND] Callbacks from apiClient.js
   onLoadAnnouncements,
   onSend,
 }) {
@@ -172,7 +170,6 @@ export default function AnnouncementsPage({
 
       <SampleBanner className="mt-4" />
 
-      {/* Compose */}
       <form
         onSubmit={handleSubmit}
         className={`${CARD} mt-5 p-6`}
@@ -311,7 +308,6 @@ export default function AnnouncementsPage({
         </div>
       </form>
 
-      {/* History */}
       <section className={`${CARD} mt-5 overflow-hidden`}>
         <h2 className="px-6 pb-4 pt-6 text-base font-semibold text-neutral-900">
           Sent announcements

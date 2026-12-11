@@ -11,8 +11,6 @@ import {
   EmptyState,
 } from "../../components/PageStates";
 
-// Sample application shown ONLY when VITE_USE_SAMPLE_DATA=true.
-// The match results here are fake preview values.
 const SAMPLE_FARMER = {
   id: "f1",
   fullName: "Maria L. Santos",
@@ -89,17 +87,13 @@ const friendlyError = (err, fallback) =>
     : err?.message || fallback;
 
 export default function VerificationDetailPage({
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (getAdminFarmer)
   onLoadFarmer,
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (decideAdminFarmer)
   onDecide,
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (checkAdminFarmerRegistry)
   onCheckRegistry,
 }) {
   const navigate = useNavigate();
   const { farmerId } = useParams();
 
-  // [BACKEND -> FRONTEND] One farmer application returned by the backend
   const [farmer, setFarmer] = useState(USE_SAMPLE_DATA ? SAMPLE_FARMER : null);
   const [isLoading, setIsLoading] = useState(
     Boolean(onLoadFarmer) && !USE_SAMPLE_DATA,
@@ -116,7 +110,6 @@ export default function VerificationDetailPage({
 
   const goToList = () => navigate("/admin/verifications");
 
-  // [FRONTEND <-> BACKEND] Fetch one farmer application
   useEffect(() => {
     if (!onLoadFarmer || USE_SAMPLE_DATA) return;
 
@@ -129,15 +122,6 @@ export default function VerificationDetailPage({
         setNote("");
         setActionError("");
 
-        // [FRONTEND -> BACKEND] GET /api/admin/farmers/:id
-        // [BACKEND -> FRONTEND] { id, fullName, applicationId, address, submittedAt, status,
-        //   registryCheck: { matched, title, message, checkedAt },
-        //   fields: [{ key, label, submitted, registry, matched, matchLabel }],
-        //   idDocumentUrl, selfieUrl,
-        //   queue: { position, total, nextId },
-        //   decision: { status, note, decidedAt } }
-        // PROVISIONAL: confirm field names with backend teammate.
-        // The registry check, every match result, and the queue position are backend work.
         const data = await onLoadFarmer(farmerId);
 
         if (!cancelled) {
@@ -176,7 +160,6 @@ export default function VerificationDetailPage({
 
     setActionError("");
 
-    // Design preview (VITE_USE_SAMPLE_DATA=true in .env): nothing is saved
     if (USE_SAMPLE_DATA) {
       goNext(farmer.queue?.nextId);
       return;
@@ -194,11 +177,6 @@ export default function VerificationDetailPage({
     const slowTimer = setTimeout(() => setIsSlow(true), 4000);
 
     try {
-      // [FRONTEND <-> BACKEND] POST /api/admin/farmers/:id/decision
-      // { decision: "approve" | "reject", note }
-      // [BACKEND -> FRONTEND] { status, nextId }
-      // PROVISIONAL: confirm with backend teammate. The backend saves the decision,
-      // updates the farmer's KYC status, and sends the SMS through notification-service.
       const result = await onDecide({
         farmerId: farmer.id,
         decision,
@@ -206,7 +184,6 @@ export default function VerificationDetailPage({
       });
       goNext(result?.nextId ?? farmer.queue?.nextId);
     } catch (err) {
-      // [BACKEND -> FRONTEND] e.g. "This application was already reviewed."
       setActionError(
         friendlyError(err, "Could not save the decision. Please try again."),
       );
@@ -227,7 +204,6 @@ export default function VerificationDetailPage({
     setIsChecking(true);
     setCheckError("");
     try {
-      // [FRONTEND <-> BACKEND] POST /api/admin/users/:id/registry-check
       const data = await onCheckRegistry(farmer.id);
       if (data && data.id) setFarmer(data);
     } catch (err) {
@@ -267,7 +243,6 @@ export default function VerificationDetailPage({
           <p className="text-sm font-semibold text-neutral-900">
             {row.registry || "No record"}
           </p>
-          {/* The result text comes from the backend; this only picks the color */}
           <p
             className={`mt-0.5 text-[10px] ${
               row.matched ? "text-neutral-500" : "font-medium text-amber-700"
@@ -303,7 +278,6 @@ export default function VerificationDetailPage({
         )}
       </div>
 
-      {/* Shows only when VITE_USE_SAMPLE_DATA=true */}
       <SampleBanner
         message="Sample data (nothing will be saved)"
         className="mt-4"
@@ -453,7 +427,6 @@ export default function VerificationDetailPage({
 
             {isPending ? (
               <>
-                {/* Decision note */}
                 <div className="relative mt-6">
                   <label
                     htmlFor="decision-note"
@@ -494,7 +467,6 @@ export default function VerificationDetailPage({
                   >
                     Reject
                   </button>
-                  {/* Admin actions use the dark button style, per the design system */}
                   <button
                     type="button"
                     onClick={() => handleDecision("approve")}

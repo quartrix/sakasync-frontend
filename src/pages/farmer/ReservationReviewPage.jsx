@@ -41,9 +41,7 @@ const friendlyError = (err, fallback) =>
     : err?.message || fallback;
 
 export default function ReservationReviewPage({
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (getReservationQuote)
   onGetQuote,
-  // [FRONTEND -> BACKEND] Callback from apiClient.js (createReservation)
   onCreateReservation,
 }) {
   const navigate = useNavigate();
@@ -53,7 +51,6 @@ export default function ReservationReviewPage({
   const booking = location.state;
   const equipment = booking?.equipment;
 
-  // [BACKEND -> FRONTEND] Quote: { days, totalPrice, breakdown: [{ label, amount }] }
   const [quote, setQuote] = useState(booking?.quote || null);
   const [quantity, setQuantity] = useState(booking?.quantity || 1);
   const [isEditingQuantity, setIsEditingQuantity] = useState(false);
@@ -95,9 +92,6 @@ export default function ReservationReviewPage({
 
     setIsQuoting(true);
     try {
-      // [FRONTEND <-> BACKEND] POST /api/reservations/quote  { equipmentId, startDate, endDate, quantity }
-      // [BACKEND -> FRONTEND] { days, totalPrice, breakdown: [{ label, amount }] }
-      // The new total is always the backend's number.
       const result = await onGetQuote({
         equipmentId: equipment.id,
         startDate: booking.startDate,
@@ -122,7 +116,6 @@ export default function ReservationReviewPage({
     if (isSubmitting || isQuoting || !booking) return;
     setError("");
 
-    // Design preview (VITE_USE_SAMPLE_DATA=true in .env): nothing is saved
     if (USE_SAMPLE_DATA) {
       navigate("/farmer/reservations", { replace: true });
       return;
@@ -140,11 +133,6 @@ export default function ReservationReviewPage({
     const slowTimer = setTimeout(() => setIsSlow(true), 4000);
 
     try {
-      // [FRONTEND <-> BACKEND] POST /api/reservations
-      // { equipmentId, startDate, endDate, quantity, paymentMethod: "cash" | "ewallet" }
-      // [BACKEND -> FRONTEND] { id, status }
-      // PROVISIONAL: confirm with backend teammate. The backend re-checks availability
-      // and recomputes the price; the total shown here is never trusted.
       await onCreateReservation({
         equipmentId: equipment.id,
         startDate: booking.startDate,
@@ -155,7 +143,6 @@ export default function ReservationReviewPage({
 
       navigate("/farmer/reservations", { replace: true });
     } catch (err) {
-      // [BACKEND -> FRONTEND] e.g. "Those dates were just taken."
       setError(
         friendlyError(
           err,
@@ -198,7 +185,6 @@ export default function ReservationReviewPage({
 
           {booking && (
             <>
-              {/* Header */}
               <div className="relative flex h-14 shrink-0 items-center justify-center border-b border-neutral-200 px-5">
                 <h1 className="text-base font-semibold text-neutral-900">
                   Request to book
@@ -216,7 +202,6 @@ export default function ReservationReviewPage({
               <div className="flex-1 px-5 pb-6 pt-5">
                 <SampleBanner message="Sample data (nothing will be saved)" />
 
-                {/* Equipment summary */}
                 <div className="flex items-center gap-4">
                   <PhotoFrame
                     src={equipment?.imageUrl}
@@ -238,13 +223,11 @@ export default function ReservationReviewPage({
                   </div>
                 </div>
 
-                {/* Requested details */}
                 <h2 className="mt-5 border-t border-neutral-200 pt-4 text-sm font-semibold text-neutral-900">
                   Your requested dates
                 </h2>
 
                 <div className="mt-4 space-y-4">
-                  {/* Dates */}
                   <div className="flex items-center justify-between gap-4">
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-neutral-900">
@@ -263,7 +246,6 @@ export default function ReservationReviewPage({
                     </button>
                   </div>
 
-                  {/* Quantity */}
                   <div className="flex items-center justify-between gap-4">
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-neutral-900">
@@ -308,7 +290,6 @@ export default function ReservationReviewPage({
                     </button>
                   </div>
 
-                  {/* Total price (backend-owned) */}
                   <div>
                     <div className="flex items-center justify-between gap-4">
                       <div className="min-w-0">
@@ -352,7 +333,6 @@ export default function ReservationReviewPage({
                   </div>
                 </div>
 
-                {/* Payment */}
                 <h2 className="mt-6 border-t border-neutral-200 pt-4 text-sm font-semibold text-neutral-900">
                   Choose how to pay
                 </h2>
