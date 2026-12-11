@@ -17,6 +17,8 @@ const SAMPLE_RESULT = {
 export default function RegisterPage({
   // [FRONTEND -> BACKEND] Async function passed from App.jsx (registerFarmer from src/services/apiClient.js)
   onRegister,
+  // [FRONTEND -> BACKEND] Texts a 6-digit code to the number (requestPhoneCode from apiClient.js)
+  onRequestPhoneCode,
   onBackToLogin,
   computedAge = null,
 }) {
@@ -32,6 +34,61 @@ export default function RegisterPage({
   const [sex, setSex] = useState("");
   const [contactNumber, setContactNumber] = useState("");
   const [address, setAddress] = useState("");
+
+  // Mobile number verification: a code is texted to the number and must be entered before registering
+  const [phoneCode, setPhoneCode] = useState("");
+  const [codeSentTo, setCodeSentTo] = useState(""); // the number the current code was sent to
+  const [isSendingCode, setIsSendingCode] = useState(false);
+  const [codeNotice, setCodeNotice] = useState("");
+  const [codeError, setCodeError] = useState("");
+  const [resendIn, setResendIn] = useState(0); // seconds until another code may be requested
+
+  useEffect(() => {
+    if (resendIn <= 0) return undefined;
+    const t = setTimeout(() => setResendIn((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendIn]);
+
+  const cleanContactNumber = contactNumber.replace(/[\s-]+/g, "");
+  const codeMatchesNumber = !!codeSentTo && codeSentTo === cleanContactNumber;
+
+  const handleSendCode = async () => {
+    if (isSendingCode || resendIn > 0) return;
+    if (!/^09\d{9}$/.test(cleanContactNumber)) {
+      setCodeError("Enter a valid mobile number, like 09XX XXX XXXX, first.");
+      return;
+    }
+    setCodeError("");
+    setCodeNotice("");
+    if (USE_SAMPLE_DATA) {
+      setCodeSentTo(cleanContactNumber);
+      setCodeNotice("Preview mode: enter any 6 digits.");
+      setResendIn(60);
+      return;
+    }
+    if (!onRequestPhoneCode) {
+      setCodeError("Number verification is not connected to the server yet.");
+      return;
+    }
+    setIsSendingCode(true);
+    try {
+      const r = await onRequestPhoneCode(cleanContactNumber);
+      setCodeSentTo(cleanContactNumber);
+      setPhoneCode("");
+      setCodeNotice(
+        `We sent a 6-digit code to ${cleanContactNumber}. It expires in ${r?.ttl_minutes || 10} minutes.`,
+      );
+      setResendIn(60);
+    } catch (err) {
+      setCodeError(
+        err instanceof TypeError
+          ? "Cannot reach the server. Please check your connection and try again."
+          : err?.message || "Could not send the code. Please try again.",
+      );
+    } finally {
+      setIsSendingCode(false);
+    }
+  };
 
   // KYC files (collected on frontend, verified by backend)
   const [idDocument, setIdDocument] = useState(null);
@@ -226,6 +283,18 @@ export default function RegisterPage({
       return;
     }
 
+    // The number must be verified with the SMS code sent to it
+    if (!codeMatchesNumber) {
+      setError(
+        "Please verify your mobile number: tap \"Send code\" and enter the code we text you.",
+      );
+      return;
+    }
+    if (!/^\d{6}$/.test(phoneCode)) {
+      setError("Enter the 6-digit code sent to your mobile number.");
+      return;
+    }
+
     // KYC photos are only required while the feature is enabled (see config.js)
     if (KYC_PHOTOS_ENABLED && (!idDocument || !selfiePhoto)) {
       setError(
@@ -266,6 +335,7 @@ export default function RegisterPage({
     formData.append("birthYear", String(parsedYear));
     formData.append("sex", sex);
     formData.append("contactNumber", cleanContact);
+    formData.append("phoneCode", phoneCode);
     formData.append("address", trimmedAddress);
     if (KYC_PHOTOS_ENABLED) {
       formData.append("idDocument", idDocument);
@@ -529,20 +599,78 @@ export default function RegisterPage({
                     >
                       Contact number
                     </label>
-                    <input
-                      id="register-contact"
-                      name="contactNumber"
-                      type="tel"
-                      inputMode="tel"
-                      autoComplete="tel"
-                      placeholder="09XX XXX XXXX"
-                      value={contactNumber}
-                      onChange={(e) =>
-                        setContactNumber(e.target.value.slice(0, 13))
-                      }
-                      required
-                      className="w-full h-11.5 px-4 rounded-xl border border-neutral-200 bg-neutral-50/70 text-base text-neutral-900 placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-[#286c34]/20 focus:border-[#2E5A36] transition"
-                    />
+                    <div className="flex gap-2">
+                      <input
+                        id="register-contact"
+                        name="contactNumber"
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="tel"
+                        placeholder="09XX XXX XXXX"
+                        value={contactNumber}
+                        onChange={(e) => {
+                          setContactNumber(e.target.value.slice(0, 13));
+                          setCodeError("");
+                        }}
+                        required
+                        className="min-w-0 flex-1 h-11.5 px-4 rounded-xl border border-neutral-200 bg-neutral-50/70 text-base text-neutral-900 placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-[#286c34]/20 focus:border-[#2E5A36] transition"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleSendCode}
+                        disabled={isSendingCode || resendIn > 0}
+                        className="shrink-0 h-11.5 px-4 rounded-xl border border-[#2E5A36] text-sm font-semibold text-[#2E5A36] hover:bg-[#2E5A36]/5 disabled:opacity-50 disabled:cursor-not-allowed transition"
+                      >
+                        {isSendingCode
+                          ? "Sending…"
+                          : resendIn > 0
+                            ? `Resend in ${resendIn}s`
+                            : codeSentTo
+                              ? "Resend code"
+                              : "Send code"}
+                      </button>
+                    </div>
+
+                    {codeSentTo && !codeMatchesNumber && (
+                      <p className="mt-1.5 text-xs text-amber-700">
+                        You changed the number. Send a new code to verify it.
+                      </p>
+                    )}
+                    {codeError && (
+                      <p role="alert" className="mt-1.5 text-xs text-red-600">
+                        {codeError}
+                      </p>
+                    )}
+                    {codeMatchesNumber && (
+                      <div className="mt-3">
+                        <label
+                          htmlFor="register-phone-code"
+                          className="block text-sm font-semibold text-neutral-900 mb-1.5"
+                        >
+                          Verification code
+                        </label>
+                        <input
+                          id="register-phone-code"
+                          name="phoneCode"
+                          type="text"
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                          placeholder="6-digit code"
+                          maxLength={6}
+                          value={phoneCode}
+                          onChange={(e) =>
+                            setPhoneCode(e.target.value.replace(/\D/g, "").slice(0, 6))
+                          }
+                          required
+                          className="w-full h-11.5 px-4 rounded-xl border border-neutral-200 bg-neutral-50/70 text-base text-neutral-900 placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-[#286c34]/20 focus:border-[#2E5A36] transition tracking-widest"
+                        />
+                        {codeNotice && (
+                          <p className="mt-1.5 text-xs text-neutral-600">
+                            {codeNotice}
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   <div>

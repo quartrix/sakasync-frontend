@@ -38,6 +38,8 @@ function FieldRow({
   isSaving,
   inputProps = {},
   maxChars,
+  submitLabel = "Save",
+  children,
 }) {
   if (!isEditing) {
     return (
@@ -80,13 +82,14 @@ function FieldRow({
         className={INPUT_CLASS}
         {...inputProps}
       />
+      {children}
       <div className="flex items-center gap-2">
         <button
           type="submit"
           disabled={isSaving}
           className="rounded-full bg-[#D9F8D9] hover:bg-[#c5f2c5] px-5 py-2 text-xs font-semibold text-neutral-900 transition cursor-pointer"
         >
-          {isSaving ? "Saving..." : "Save"}
+          {isSaving ? "Saving..." : submitLabel}
         </button>
         <button
           type="button"
@@ -105,6 +108,8 @@ export default function AccountSettingsPage({
   onLoadAccount,
   // [FRONTEND -> BACKEND] Async callback from apiClient.js (updateFarmerAccount) to save edited field
   onUpdateAccount,
+  // [FRONTEND -> BACKEND] Texts a code to a new contact number (requestMyPhoneCode from apiClient.js)
+  onRequestPhoneCode,
   initialAccount = null,
 }) {
   const navigate = useNavigate();
@@ -125,6 +130,22 @@ export default function AccountSettingsPage({
   const [successMessage, setSuccessMessage] = useState("");
   const [loadFailed, setLoadFailed] = useState(false);
   const isSampleData = USE_SAMPLE_DATA && !initialAccount;
+
+  // A new contact number must be verified with the SMS code sent to it
+  const [phoneCode, setPhoneCode] = useState("");
+  const [codeSentTo, setCodeSentTo] = useState("");
+  const [codeNotice, setCodeNotice] = useState("");
+  const cleanNumber = (v) => String(v || "").replace(/[\s-]+/g, "");
+  const draftNumber = cleanNumber(draftValue);
+  const numberChanged =
+    editingField === "contactNumber" &&
+    draftNumber !== cleanNumber(account?.contactNumber);
+  const codeReady = numberChanged && codeSentTo === draftNumber;
+  const resetPhoneCode = () => {
+    setPhoneCode("");
+    setCodeSentTo("");
+    setCodeNotice("");
+  };
 
   const goBack = useGoBack("/farmer/profile");
 
@@ -168,12 +189,40 @@ export default function AccountSettingsPage({
     setSuccessMessage("");
     setEditingField(field);
     setDraftValue(current ? String(current) : "");
+    resetPhoneCode();
   };
 
   const cancelEditing = () => {
     setEditingField(null);
     setDraftValue("");
     setError("");
+    resetPhoneCode();
+  };
+
+  // Step 1 of changing the number: text a code to the new number
+  const sendPhoneCode = async () => {
+    if (!/^09\d{9}$/.test(draftNumber)) {
+      setError("Enter a valid mobile number, like 09XX XXX XXXX.");
+      return;
+    }
+    setError("");
+    setIsSaving(true);
+    try {
+      if (onRequestPhoneCode && !isSampleData) {
+        const r = await onRequestPhoneCode(draftNumber);
+        setCodeNotice(
+          `We sent a 6-digit code to ${draftNumber}. It expires in ${r?.ttl_minutes || 10} minutes.`,
+        );
+      } else {
+        setCodeNotice("Preview mode: enter any 6 digits.");
+      }
+      setCodeSentTo(draftNumber);
+      setPhoneCode("");
+    } catch (err) {
+      setError(err?.message || "Could not send the code. Please try again.");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleSaveField = async (e) => {
@@ -198,9 +247,21 @@ export default function AccountSettingsPage({
       }
     }
 
+    // Changing the number: first send a code to it, then save with that code
+    if (numberChanged && !codeReady) {
+      await sendPhoneCode();
+      return;
+    }
+    if (numberChanged && !/^\d{6}$/.test(phoneCode)) {
+      setError("Enter the 6-digit code sent to your new number.");
+      return;
+    }
+
     const payload = {
       [editingField]: editingField === "birthYear" ? Number(trimmed) : trimmed,
     };
+    // sent to the server only; never stored on the screen
+    const request = numberChanged ? { ...payload, phoneCode } : payload;
 
     setError("");
     setIsSaving(true);
@@ -209,7 +270,7 @@ export default function AccountSettingsPage({
       if (onUpdateAccount && !isSampleData) {
         // [FRONTEND <-> BACKEND] Sends only the edited field to PATCH /api/farmer/profile.
         // Expected backend JSON: updated account object (including recomputed `age` if birthYear changed).
-        const updated = await onUpdateAccount(payload);
+        const updated = await onUpdateAccount(request);
         if (updated && typeof updated === "object") {
           setAccount((prev) => ({ ...prev, ...updated }));
         } else {
@@ -222,7 +283,10 @@ export default function AccountSettingsPage({
 
       setEditingField(null);
       setDraftValue("");
-      setSuccessMessage("Account updated.");
+      resetPhoneCode();
+      setSuccessMessage(
+        numberChanged ? "Contact number verified and updated." : "Account updated.",
+      );
     } catch (err) {
       // [BACKEND -> FRONTEND] Show validation or server error from backend
       setError(err?.message || "Failed to update account.");
@@ -318,7 +382,50 @@ export default function AccountSettingsPage({
                 placeholder: "09XX XXX XXXX",
               }}
               {...rowProps("contactNumber")}
-            />
+              submitLabel={
+                numberChanged && !codeReady ? "Send code" : "Save"
+              }
+            >
+              {numberChanged && !codeReady && (
+                <p className="text-xs text-neutral-600">
+                  We will text a code to the new number to confirm it is yours.
+                </p>
+              )}
+              {codeReady && (
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="edit-contact-code"
+                    className="block text-sm font-semibold text-neutral-900"
+                  >
+                    Verification code
+                  </label>
+                  <input
+                    id="edit-contact-code"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    placeholder="6-digit code"
+                    maxLength={6}
+                    value={phoneCode}
+                    onChange={(e) =>
+                      setPhoneCode(e.target.value.replace(/\D/g, "").slice(0, 6))
+                    }
+                    className={`${INPUT_CLASS} tracking-widest`}
+                  />
+                  {codeNotice && (
+                    <p className="text-xs text-neutral-600">{codeNotice}</p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={sendPhoneCode}
+                    disabled={isSaving}
+                    className="text-xs font-medium text-neutral-900 underline underline-offset-2 hover:text-neutral-600 cursor-pointer disabled:opacity-50"
+                  >
+                    Resend code
+                  </button>
+                </div>
+              )}
+            </FieldRow>
 
             {/* [BACKEND -> FRONTEND] Age (read-only; auto-computed by backend from birthYear) */}
             <div className="py-4 flex items-center justify-between gap-4">

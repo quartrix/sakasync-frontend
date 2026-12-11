@@ -142,6 +142,8 @@ import {
   loginUser,
   registerFarmer,
   requestPasswordReset,
+  requestPhoneCode,
+  requestMyPhoneCode,
   verifyResetCode,
   completePasswordReset,
   getFarmerProfile,
@@ -207,7 +209,12 @@ export default function App() {
         <Route path="/login" element={<LoginPage onLogin={loginUser} />} />
         <Route
           path="/register"
-          element={<RegisterPage onRegister={registerFarmer} />}
+          element={
+            <RegisterPage
+              onRegister={registerFarmer}
+              onRequestPhoneCode={requestPhoneCode}
+            />
+          }
         />
         <Route
           path="/reset-password"
@@ -259,6 +266,7 @@ export default function App() {
             <AccountSettingsPage
               onLoadAccount={getFarmerProfile}
               onUpdateAccount={updateFarmerAccount}
+              onRequestPhoneCode={requestMyPhoneCode}
             />
           }
         />

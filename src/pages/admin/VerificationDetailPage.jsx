@@ -507,7 +507,7 @@ export default function VerificationDetailPage({
 
                 <p className="mt-4 text-[11px] text-neutral-500">
                   Approving makes this farmer a member. Rejecting keeps them a
-                  non-member.
+                  non-member and texts them your reason by SMS.
                 </p>
               </>
             ) : (

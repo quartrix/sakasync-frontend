@@ -282,6 +282,7 @@ export async function registerFarmer(payload) {
     age,
     sex: String(f.get("sex") || "").toLowerCase(),
     contact_number: f.get("contactNumber"),
+    phone_code: f.get("phoneCode"),
     address: f.get("address"),
   });
   return {
@@ -290,6 +291,15 @@ export async function registerFarmer(payload) {
     kycStatus:
       data?.account_status === "verified" ? "Verified" : "Under review",
   };
+}
+
+// [FRONTEND -> BACKEND] POST /api/auth/register/phone-code  { contact_number }
+// Texts a 6-digit code to the number; registration must include it as phone_code.
+// [BACKEND -> FRONTEND] { ttl_minutes }
+export async function requestPhoneCode(contactNumber) {
+  return post("/api/auth/register/phone-code", {
+    contact_number: String(contactNumber || "").replace(/\s+/g, ""),
+  });
 }
 
 // [FRONTEND -> BACKEND] POST /api/auth/password-reset/request  { login_id }
@@ -348,12 +358,21 @@ export async function getFarmerProfile() {
   return toProfile(await get("/api/auth/me"));
 }
 
-// [FRONTEND -> BACKEND] PATCH /api/auth/me  { address } | { contact_number } | { birth_year, age }
+// [FRONTEND -> BACKEND] POST /api/auth/me/phone-code  { contact_number }  (signed in)
+// Texts a 6-digit code to the farmer's NEW number; changing the number then requires it.
+export async function requestMyPhoneCode(contactNumber) {
+  return post("/api/auth/me/phone-code", {
+    contact_number: String(contactNumber || "").replace(/[\s-]+/g, ""),
+  });
+}
+
+// [FRONTEND -> BACKEND] PATCH /api/auth/me  { address } | { contact_number, phone_code } | { birth_year, age }
 export async function updateFarmerAccount(updates) {
   const body = {};
   if (updates.address != null) body.address = updates.address;
   if (updates.contactNumber != null)
     body.contact_number = updates.contactNumber;
+  if (updates.phoneCode != null) body.phone_code = updates.phoneCode;
   if (updates.sex != null) body.sex = String(updates.sex).toLowerCase();
   if (updates.birthYear != null) {
     body.birth_year = Number(updates.birthYear);
@@ -959,7 +978,8 @@ export async function checkAdminFarmerRegistry(farmerId) {
 //   (POST /api/admin/users/:id/verification { decision: "verify" }), then make the farmer a
 //   member of the admin's cooperative (POST /api/admin/memberships { user_id }).
 // "Reject": an unreviewed registration is rejected ({ decision: "reject", remarks });
-//   an already-verified non-member simply stays a non-member (nothing to save).
+//   a verified non-member's membership application is rejected
+//   (POST /api/admin/memberships/rejections { user_id, remarks }). Both text the farmer the reason.
 export async function decideAdminFarmer(payload) {
   const id = payload.farmerId;
   const u = await get(`/api/admin/users/${encodeURIComponent(id)}`);
@@ -980,13 +1000,18 @@ export async function decideAdminFarmer(payload) {
       });
     status = "approved";
   } else {
+    if (remarks.length < 3)
+      throw new Error(
+        "Please add a reason (at least 3 characters) before rejecting.",
+      );
     if (unreviewed) {
-      if (remarks.length < 3)
-        throw new Error(
-          "Please add a reason (at least 3 characters) before rejecting.",
-        );
       await post(`/api/admin/users/${encodeURIComponent(id)}/verification`, {
         decision: "reject",
+        remarks,
+      });
+    } else if (u.role !== "farmer_member") {
+      await post("/api/admin/memberships/rejections", {
+        user_id: id,
         remarks,
       });
     }
