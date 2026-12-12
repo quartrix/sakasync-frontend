@@ -4,7 +4,6 @@ import { USE_SAMPLE_DATA } from "../../config";
 import SampleBanner from "../../components/SampleBanner";
 import EquipmentCard from "../../components/EquipmentCard";
 import PoolCard from "../../components/PoolCard";
-import PhotoFrame from "../../components/PhotoFrame";
 import { MenuIcon, SearchIcon, ChevronRightIcon } from "../../components/Icons";
 import {
   LoadingState,
@@ -14,9 +13,9 @@ import {
 
 const SAMPLE_EQUIPMENT = {
   categories: [
-    { id: "c1", name: "Farm tractors", imageUrl: "" },
-    { id: "c2", name: "Compact tractors", imageUrl: "" },
-    { id: "c3", name: "Harvesters", imageUrl: "" },
+    { id: "c1", name: "Farm tractors" },
+    { id: "c2", name: "Compact tractors" },
+    { id: "c3", name: "Harvesters" },
   ],
   popular: [
     {
@@ -142,22 +141,32 @@ const TABS = [
   { key: "pools", label: "Bulk inputs" },
 ];
 
-// Section title + chevron + horizontally scrolling row. Hidden when empty.
-function Section({ title, hasItems, children }) {
+// Section title + horizontally scrolling row. Hidden when empty.
+// The chevron only appears when there is somewhere to go (onSeeAll).
+function Section({ title, hasItems, onSeeAll, children }) {
   if (!hasItems) return null;
+
+  const heading = (
+    <h2 className="text-[20px] font-semibold tracking-[-0.01em] md:text-[22px]">
+      {title}
+    </h2>
+  );
 
   return (
     <section className="mt-6 first:mt-0">
-      <button
-        type="button"
-        aria-label={`See all: ${title}`}
-        className="mb-3 flex w-full items-center justify-between text-left text-neutral-900 cursor-pointer"
-      >
-        <h2 className="text-[20px] font-semibold tracking-[-0.01em] md:text-[22px]">
-          {title}
-        </h2>
-        <ChevronRightIcon />
-      </button>
+      {onSeeAll ? (
+        <button
+          type="button"
+          aria-label={`See all: ${title}`}
+          onClick={onSeeAll}
+          className="mb-3 flex w-full items-center justify-between text-left text-neutral-900 cursor-pointer"
+        >
+          {heading}
+          <ChevronRightIcon />
+        </button>
+      ) : (
+        <div className="mb-3 text-neutral-900">{heading}</div>
+      )}
 
       <div className="-mx-5 flex gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:grid md:grid-cols-4 md:gap-4 md:overflow-visible md:px-0 lg:grid-cols-5">
         {children}
@@ -189,13 +198,18 @@ export default function EquipmentListPage({
   const [search, setSearch] = useState("");
   const [favoriteIds, setFavoriteIds] = useState([]);
 
-  const [searchParams] = useSearchParams();
-  const filterKey = searchParams.toString();
+  // The tab and filters live in the URL, so the browser's Back button restores them
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlTab = searchParams.get("tab");
+  const activeTab =
+    urlTab === "equipment" || urlTab === "pools" ? urlTab : "all";
+  const categoryFilter = searchParams.get("category");
 
-  const initialTab = searchParams.get("tab");
-  const [activeTab, setActiveTab] = useState(
-    initialTab === "equipment" || initialTab === "pools" ? initialTab : "all",
-  );
+  // Only the filters trigger a reload; switching tabs does not
+  const filterParams = new URLSearchParams(searchParams);
+  filterParams.delete("tab");
+  const filterKey = filterParams.toString();
+  const onlyCategory = Boolean(categoryFilter) && filterParams.size === 1;
 
   useEffect(() => {
     if ((!onLoadEquipment && !onLoadPools) || USE_SAMPLE_DATA) return;
@@ -208,7 +222,6 @@ export default function EquipmentListPage({
         setError("");
 
         const filters = Object.fromEntries(new URLSearchParams(filterKey));
-        delete filters.tab;
 
         const [equipmentData, poolData] = await Promise.all([
           onLoadEquipment ? onLoadEquipment(filters) : EMPTY_EQUIPMENT,
@@ -265,6 +278,30 @@ export default function EquipmentListPage({
     }
   };
 
+  // Choosing a tab also leaves the category that was opened
+  const selectTab = (key) => {
+    const params = new URLSearchParams(searchParams);
+    params.set("tab", key);
+    params.delete("category");
+    setSearchParams(params, { replace: true });
+  };
+
+  // Opens a fuller list as a new history entry, so Back returns here
+  const openList = (tab, categoryId) => {
+    const params = new URLSearchParams(searchParams);
+    params.set("tab", tab);
+    if (categoryId) params.set("category", categoryId);
+    else params.delete("category");
+    setSearchParams(params);
+    window.scrollTo(0, 0);
+  };
+
+  const openCategory = (category) => openList("equipment", category.id);
+
+  // On the "All" tab a section leads to its own tab; elsewhere the full list is already shown
+  const seeAll = (tab) =>
+    activeTab === "all" ? () => openList(tab) : undefined;
+
   const openEquipment = (item) => navigate(`/farmer/equipment/${item.id}`);
   const openPool = (pool) => navigate(`/farmer/pools/${pool.id}`);
 
@@ -284,7 +321,9 @@ export default function EquipmentListPage({
   const recommendedPools = (pools.recommended || []).filter(matches);
 
   const showEquipmentCategories = activeTab === "all";
-  const showEquipment = activeTab === "all" || activeTab === "equipment";
+  // Inside one category, "Popular" would only repeat the same items
+  const showEquipment =
+    activeTab === "all" || (activeTab === "equipment" && !categoryFilter);
   const showEquipmentSections = activeTab === "equipment";
   const showPools = activeTab === "all" || activeTab === "pools";
   const showRecommended = activeTab === "pools";
@@ -344,7 +383,7 @@ export default function EquipmentListPage({
               type="button"
               role="tab"
               aria-selected={isActive}
-              onClick={() => setActiveTab(tab.key)}
+              onClick={() => selectTab(tab.key)}
               className={`flex-1 whitespace-nowrap border-b pb-1.5 text-center text-xs transition cursor-pointer ${
                 isActive
                   ? "border-neutral-900 font-semibold text-neutral-900"
@@ -382,7 +421,26 @@ export default function EquipmentListPage({
         />
       )}
 
-      {!isLoading && !error && !hasContent && (
+      {!isLoading && !error && !hasContent && filterKey && (
+        <EmptyState
+          title={
+            onlyCategory ? "Nothing in this category yet" : "No results found"
+          }
+          text={
+            onlyCategory
+              ? "Please check again later."
+              : "Nothing matches your search. Try fewer or different filters."
+          }
+          actionLabel={activeTab === "pools" ? "See all pools" : "See all equipment"}
+          onAction={() =>
+            setSearchParams({
+              tab: activeTab === "pools" ? "pools" : "equipment",
+            })
+          }
+        />
+      )}
+
+      {!isLoading && !error && !hasContent && !filterKey && (
         <EmptyState
           title={query ? "No results found" : "Nothing to show yet"}
           text={
@@ -399,31 +457,41 @@ export default function EquipmentListPage({
             <Section
               title="Equipment categories"
               hasItems={categories.length > 0}
+              onSeeAll={seeAll("equipment")}
             >
               {categories.map((category) => (
-                <div key={category.id} className="w-[136px] shrink-0 md:w-auto">
-                  <PhotoFrame
-                    src={category.imageUrl}
-                    alt={category.name}
-                    className="h-[136px] w-[136px] rounded-2xl md:aspect-square md:h-auto md:w-full"
-                  />
-                  <p className="mt-2 truncate text-sm font-medium text-neutral-900">
-                    {category.name}
-                  </p>
-                </div>
+                <button
+                  key={category.id}
+                  type="button"
+                  onClick={() => openCategory(category)}
+                  className="h-11 max-w-full shrink-0 cursor-pointer truncate rounded-full border border-neutral-200 bg-white px-5 text-sm font-medium text-neutral-900 transition hover:bg-[#f4f4f2]"
+                >
+                  {category.name}
+                </button>
               ))}
             </Section>
           )}
 
           {showEquipment && (
-            <Section title="Popular equipment" hasItems={popular.length > 0}>
+            <Section
+              title="Popular equipment"
+              hasItems={popular.length > 0}
+              onSeeAll={seeAll("equipment")}
+            >
               {popular.map(renderEquipmentCard)}
             </Section>
           )}
 
           {showEquipmentSections &&
             sections.map((section) => (
-              <Section key={section.id} title={section.title} hasItems>
+              <Section
+                key={section.id}
+                title={section.title}
+                hasItems
+                onSeeAll={
+                  categoryFilter ? undefined : () => openCategory(section)
+                }
+              >
                 {section.items.map(renderEquipmentCard)}
               </Section>
             ))}
@@ -432,6 +500,7 @@ export default function EquipmentListPage({
             <Section
               title="Open bulk-buy pools"
               hasItems={openPools.length > 0}
+              onSeeAll={seeAll("pools")}
             >
               {openPools.map(renderPoolCard)}
             </Section>

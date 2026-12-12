@@ -28,7 +28,12 @@ async function refreshSession() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ refresh_token: refreshToken }),
       });
-      if (!res.ok) return false;
+      if (!res.ok) {
+        // The server refused the session itself (expired, suspended): log out instead of
+        // failing on every page. A busy or unreachable server keeps the session.
+        if ([401, 403].includes(res.status)) endSession();
+        return false;
+      }
       const body = await res.json().catch(() => ({}));
       saveSession(body?.data);
       return Boolean(body?.data?.access_token);
@@ -51,7 +56,24 @@ function saveSession(session) {
     localStorage.setItem(USER_KEY, JSON.stringify(session.user));
 }
 
+export const SESSION_ENDED_EVENT = "sakasync:session-ended";
+
+function endSession() {
+  clearSession();
+  window.dispatchEvent(new Event(SESSION_ENDED_EVENT));
+}
+
+// Which area the signed-in account belongs to: "admin", "farmer", or null when signed out
+export function getSessionRole() {
+  const user = currentUser();
+  if (!user || !localStorage.getItem(TOKEN_KEY)) return null;
+  return user.role === "coop_admin" ? "admin" : "farmer";
+}
+
 function clearSession() {
+  photoCache.forEach((loading) =>
+    loading.then(URL.revokeObjectURL).catch(() => {}),
+  );
   photoCache.clear();
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(REFRESH_KEY);
@@ -265,8 +287,8 @@ const addDaysKey = (key, n) => {
 };
 const toDayKey = (value) =>
   new Date(new Date(value).getTime() + 8 * 3600_000).toISOString().slice(0, 10);
-const daysBetween = (a, b) =>
-  Math.max(1, Math.round((new Date(b) - new Date(a)) / 86_400_000));
+// Windows end at midnight of the next day: this is the last day they include
+const lastDayKey = (end) => toDayKey(new Date(end).getTime() - 1);
 
 // Inclusive day range -> booking window. A start on "today" begins a minute from now,
 // because the backend refuses windows that start in the past.
@@ -512,7 +534,46 @@ export async function getFarmerReservations() {
   };
 }
 
+// ---------- Equipment categories ----------
+
+// Categories are free text in the backend: the common defaults plus any others already in use
+const DEFAULT_CATEGORIES = [
+  "Dryer",
+  "Harvester",
+  "Thresher",
+  "Tiller",
+  "Tractor",
+  "Water pump",
+];
+const categoryOptions = (equipment) =>
+  [
+    ...new Set([
+      ...DEFAULT_CATEGORIES,
+      ...equipment.map((e) => e.category).filter(Boolean),
+    ]),
+  ]
+    .sort()
+    .map((name) => ({ id: name, name }));
+
 // ---------- Explore: equipment ----------
+
+// Favorites are a personal bookmark kept on this device, separately for each account
+const favoritesKey = () => `favorites:${currentUser()?.user_id || ""}`;
+const favoriteIds = () => {
+  try {
+    const ids = JSON.parse(localStorage.getItem(favoritesKey()) || "[]");
+    return Array.isArray(ids) ? ids : [];
+  } catch {
+    return [];
+  }
+};
+export async function toggleFavorite(id, isFavorite) {
+  const others = favoriteIds().filter((x) => x !== id);
+  localStorage.setItem(
+    favoritesKey(),
+    JSON.stringify(isFavorite ? [...others, id] : others),
+  );
+}
 
 const toEquipmentCard = (e) => ({
   id: e.id,
@@ -523,22 +584,42 @@ const toEquipmentCard = (e) => ({
   rateUnit: e.rate_unit,
   rating: null,
   imageUrl: photoPath(e),
-  isFavorite: false,
+  isFavorite: favoriteIds().includes(e.id),
   isBookable: e.is_bookable,
 });
 
-// [FRONTEND <-> BACKEND] GET /api/equipment?category=&q=
+// Is the item free for the searched dates? The calendar counts reservations and maintenance.
+// If it cannot be read the item stays listed: the backend checks again when booking.
+async function isFreeOn(e, { startDate, endDate, quantity }) {
+  try {
+    const cal = await get(
+      `/api/equipment/${encodeURIComponent(e.id)}/calendar${toQuery(bookingWindow(startDate, endDate))}`,
+    );
+    return (
+      cal.is_available_for_booking &&
+      cal.units_available >= (Number(quantity) || 1)
+    );
+  } catch {
+    return true;
+  }
+}
+
+// [FRONTEND <-> BACKEND] GET /api/equipment?category= (+ /:id/calendar when dates were chosen)
 // [BACKEND -> FRONTEND] { categories, popular, sections }
 export async function getEquipmentExplore(filters = {}) {
   const items = await getAll("/api/equipment", {
     category: filters.category || undefined,
     sort: "name",
   });
-  const visible = items.filter(
+  let visible = items.filter(
     (e) =>
       matchesText(filters.location, e.location, e.cooperative_name) &&
       (!filters.quantity || e.quantity >= Number(filters.quantity)),
   );
+  if (filters.startDate) {
+    const free = await Promise.all(visible.map((e) => isFreeOn(e, filters)));
+    visible = visible.filter((_, i) => free[i]);
+  }
   const byCategory = new Map();
   visible.forEach((e) => {
     const key = e.category || "Other";
@@ -546,11 +627,7 @@ export async function getEquipmentExplore(filters = {}) {
     byCategory.get(key).push(toEquipmentCard(e));
   });
   return {
-    categories: [...byCategory.keys()].map((name) => ({
-      id: name,
-      name,
-      imageUrl: "",
-    })),
+    categories: categoryOptions(visible),
     popular: visible
       .filter((e) => e.is_bookable)
       .slice(0, 8)
@@ -563,31 +640,23 @@ export async function getEquipmentExplore(filters = {}) {
   };
 }
 
-// [FRONTEND <-> BACKEND] GET /api/equipment/:id + /calendar (next 60 days)
+// [FRONTEND <-> BACKEND] GET /api/equipment/:id + /calendar (next 90 days)
 // [BACKEND -> FRONTEND] { id, name, subtitle, location, availableQuantity, pricePerDay,
-//   organizerName, organizerLocation, about, imageUrls, isFavorite, unavailableDates }
+//   organizerName, organizerLocation, about, imageUrls, isFavorite, unavailableDates, freeUnits }
+//   availableQuantity = units free today; freeUnits = { "YYYY-MM-DD": units free that day }
 export async function getEquipmentDetail(equipmentId) {
   const id = encodeURIComponent(equipmentId);
   const e = await get(`/api/equipment/${id}`);
-  const unavailableDates = [];
-  let availableQuantity = e.quantity;
+  const freeUnits = {};
   try {
     const from = new Date();
-    const to = new Date(from.getTime() + 60 * 86_400_000);
+    const to = new Date(from.getTime() + 90 * 86_400_000);
     const cal = await get(
       `/api/equipment/${id}/calendar${toQuery({ start_at: from.toISOString(), end_at: to.toISOString() })}`,
     );
-    availableQuantity = cal?.units_available ?? availableQuantity;
-    // Days fully taken by maintenance are shown as unavailable; the backend
-    // re-checks reservations when the booking is submitted.
-    (cal?.maintenance_windows || []).forEach((m) => {
-      if (m.units < e.quantity) return;
-      let key = toDayKey(m.start);
-      const last = toDayKey(m.end || to);
-      for (let i = 0; key <= last && i < 62; i += 1) {
-        unavailableDates.push(key);
-        key = addDaysKey(key, 1);
-      }
+    // Reservations and maintenance, day by day. The backend re-checks when booking.
+    (cal?.days || []).forEach((d) => {
+      freeUnits[d.date] = d.units_available;
     });
   } catch {
     /* calendar is indicative only */
@@ -597,16 +666,18 @@ export async function getEquipmentDetail(equipmentId) {
     name: e.name,
     subtitle: e.category,
     location: e.location || "",
-    availableQuantity,
+    availableQuantity: freeUnits[toDayKey(new Date())] ?? e.quantity,
+    quantity: e.quantity,
+    freeUnits,
     pricePerDay: e.price?.rate ?? e.rental_rate,
     rateUnit: e.rate_unit,
     organizerName: e.cooperative_name || "Cooperative",
     organizerLocation: e.location || "",
     about: e.description || "",
     imageUrls: e.photo_updated_at ? [photoPath(e)] : [],
-    isFavorite: false,
+    isFavorite: favoriteIds().includes(e.id),
     isBookable: e.is_bookable,
-    unavailableDates,
+    unavailableDates: Object.keys(freeUnits).filter((k) => freeUnits[k] < 1),
   };
 }
 
@@ -633,27 +704,50 @@ export async function getReservationQuote(payload) {
 
 // [FRONTEND -> BACKEND] POST /api/reservations  { equipment_id, start_at, end_at, quantity, remarks }
 // Payment is recorded later by the cooperative, so the chosen method goes in the remarks.
+// When the answer is lost (connection, server restart) the booking may exist already: the same
+// request is repeated with the same key, so trying again can never book twice.
+let unansweredBooking = null; // { signature, key, body }
+
 export async function createReservation(payload) {
-  const w = bookingWindow(payload.startDate, payload.endDate);
-  const key =
-    globalThis.crypto?.randomUUID?.().replace(/-/g, "") ||
-    `r${Date.now()}${Math.random().toString(36).slice(2, 10)}`;
-  const r = await post(
-    "/api/reservations",
-    {
-      equipment_id: payload.equipmentId,
-      ...w,
-      quantity: payload.quantity || 1,
-      remarks: payload.paymentMethod
-        ? `Preferred payment: ${payload.paymentMethod}`
-        : undefined,
-    },
-    { "Idempotency-Key": key.slice(0, 64) },
-  );
-  return { id: r.id, status: r.status };
+  const signature = JSON.stringify([
+    payload.equipmentId,
+    payload.startDate,
+    payload.endDate,
+    payload.quantity,
+    payload.paymentMethod,
+  ]);
+  if (unansweredBooking?.signature !== signature) {
+    const key =
+      globalThis.crypto?.randomUUID?.().replace(/-/g, "") ||
+      `r${Date.now()}${Math.random().toString(36).slice(2, 10)}`;
+    unansweredBooking = {
+      signature,
+      key: key.slice(0, 64),
+      body: {
+        equipment_id: payload.equipmentId,
+        ...bookingWindow(payload.startDate, payload.endDate),
+        quantity: payload.quantity || 1,
+        remarks: payload.paymentMethod
+          ? `Preferred payment: ${payload.paymentMethod}`
+          : undefined,
+      },
+    };
+  }
+  const { key, body } = unansweredBooking;
+  try {
+    const r = await post("/api/reservations", body, { "Idempotency-Key": key });
+    unansweredBooking = null;
+    return { id: r.id, status: r.status };
+  } catch (err) {
+    if (err.status && err.status < 500) unansweredBooking = null; // refused: nothing was saved
+    throw err;
+  }
 }
 
 // ---------- Explore: bulk pools ----------
+
+// A product's category is optional in the backend: its own name stands in when there is none
+const poolCategory = (p) => p.product?.category || p.product?.name || "Other";
 
 const toPoolCard = (p) => ({
   id: p.id,
@@ -675,7 +769,7 @@ export async function getPoolsExplore(filters = {}) {
   });
   const visible = pools.filter(
     (p) =>
-      (!filters.category || p.product?.category === filters.category) &&
+      (!filters.category || poolCategory(p) === filters.category) &&
       (!filters.quantity ||
         p.max_per_participant == null ||
         p.max_per_participant >= Number(filters.quantity)),
@@ -707,7 +801,7 @@ export async function getPoolDetail(poolId) {
     unitLabel: unit === "bag" ? "bags" : unit,
     pricePerUnit: p.unit_price ?? p.bulk_unit_price,
     priceIsFinal: Boolean(p.unit_price_is_final),
-    closesAt: p.deadline_at,
+    closesAt: lastDayKey(p.deadline_at),
     currentQuantity: p.accumulated_quantity,
     targetQuantity: target,
     percent: pct(p.accumulated_quantity, target),
@@ -738,10 +832,11 @@ export async function getPoolQuote(payload) {
 
 // [FRONTEND -> BACKEND] POST /api/pools/:id/join  { quantity }
 export async function joinPool(payload) {
-  const part = await post(
+  const joined = await post(
     `/api/pools/${encodeURIComponent(payload.poolId)}/join`,
     { quantity: Number(payload.quantity) },
   );
+  const part = joined?.participation;
   const pool = await getPoolDetail(payload.poolId);
   return {
     id: part?.id,
@@ -782,13 +877,22 @@ export async function getSearchSuggestions() {
     getAll("/api/equipment", { sort: "name" }),
     getAll("/api/pools", { status: "open" }).catch(() => []),
   ]);
+  const poolUnits = new Map(); // category -> the units its pools are measured in
+  pools.forEach((p) => {
+    const name = poolCategory(p);
+    if (!poolUnits.has(name)) poolUnits.set(name, new Set());
+    poolUnits.get(name).add(p.product?.unit);
+  });
+  // The id is what the Explore page filters by, so it must be the category name
   return {
-    equipment: equipment.map((e) => ({ id: e.id, name: e.name })),
-    pools: pools.map((p) => ({
-      id: p.id,
-      name: p.product?.name,
-      unit: p.product?.unit,
-    })),
+    equipment: categoryOptions(equipment),
+    pools: [...poolUnits.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([name, units]) => ({
+        id: name,
+        name,
+        unit: units.size === 1 ? [...units][0] : undefined,
+      })),
   };
 }
 
@@ -817,9 +921,7 @@ export async function getAdminSummary() {
       .then((l) => l.length)
       .catch(() => 0),
     countOf("/api/reservations", { status: "pending" }).catch(() => 0),
-    get("/api/pools/requests?status=pending")
-      .then((d) => itemsOf(d).length)
-      .catch(() => 0),
+    countOf("/api/pools/requests", { status: "pending" }).catch(() => 0),
   ]);
   return {
     adminName: me.full_name,
@@ -887,9 +989,7 @@ export async function getAdminOverview() {
       .then((l) => l.length)
       .catch(() => 0),
     countOf("/api/reservations", { status: "pending" }).catch(() => 0),
-    get("/api/pools/requests?status=pending")
-      .then((d) => itemsOf(d).length)
-      .catch(() => 0),
+    countOf("/api/pools/requests", { status: "pending" }).catch(() => 0),
     get("/api/pools?status=open&sort=deadline_at&page_size=1")
       .then(itemsOf)
       .catch(() => []),
@@ -1044,7 +1144,7 @@ export async function getAdminFarmer(farmerId) {
     idDocumentUrl: "",
     selfieUrl: "",
     queue: {
-      position: position >= 0 ? position + 1 : 0,
+      position: position >= 0 ? position + 1 : null, // null: not waiting for review
       total: queue.length,
       nextId: next?.user_id || null,
     },
@@ -1120,33 +1220,55 @@ export async function decideAdminFarmer(payload) {
 
 // --- Equipment ---
 
-const equipmentStatus = (e) =>
+// Units out on an approved reservation at this moment: Map of equipment id -> units
+async function unitsRentedNow() {
+  const now = Date.now();
+  const rows = await getAll("/api/reservations", {
+    status: "approved",
+    from: new Date(now).toISOString(),
+    to: new Date(now + 1000).toISOString(),
+  });
+  const units = new Map();
+  rows.forEach((r) =>
+    units.set(r.equipment_id, (units.get(r.equipment_id) || 0) + r.quantity),
+  );
+  return units;
+}
+
+// "rented" = every unit is out right now
+const equipmentStatus = (e, rented) =>
   e.maintenance_status === "under_maintenance"
     ? "maintenance"
-    : e.availability_status === "available"
-      ? "available"
-      : "unavailable";
+    : e.availability_status !== "available"
+      ? "unavailable"
+      : e.quantity > 0 && (rented.get(e.id) || 0) >= e.quantity
+        ? "rented"
+        : "available";
 const EQUIPMENT_STATUS_LABEL = {
   available: "Available",
+  rented: "Rented",
   maintenance: "Maintenance",
   unavailable: "Unavailable",
 };
 
 // [FRONTEND <-> BACKEND] GET /api/equipment (all of the cooperative's)
 export async function getAdminEquipment(filters = {}) {
-  const all = await getAll("/api/equipment", { sort: "name" });
+  const [all, rented] = await Promise.all([
+    getAll("/api/equipment", { sort: "name" }),
+    unitsRentedNow(),
+  ]);
   const counts = { available: 0, rented: 0, maintenance: 0, total: all.length };
   all.forEach((e) => {
-    const s = equipmentStatus(e);
+    const s = equipmentStatus(e, rented);
     if (s in counts) counts[s] += 1;
   });
   const list = all
-    .filter((e) => !filters.status || equipmentStatus(e) === filters.status)
+    .filter((e) => !filters.status || equipmentStatus(e, rented) === filters.status)
     .filter((e) => matchesText(filters.search, e.name, e.category, e.id));
   const pageData = paginate(list, filters.page, 10);
   return {
     items: pageData.rows.map((e) => {
-      const status = equipmentStatus(e);
+      const status = equipmentStatus(e, rented);
       return {
         id: e.id,
         name: e.name,
@@ -1165,20 +1287,18 @@ export async function getAdminEquipment(filters = {}) {
   };
 }
 
-// Categories are free text in the backend: offer the ones already in use plus common defaults
 export async function getAdminEquipmentOptions() {
   const all = await getAll("/api/equipment", {}).catch(() => []);
-  const names = new Set([
-    "Tractor",
-    "Harvester",
-    "Thresher",
-    "Water pump",
-    "Tiller",
-    "Dryer",
-    ...all.map((e) => e.category).filter(Boolean),
-  ]);
-  return { categories: [...names].sort().map((name) => ({ id: name, name })) };
+  return { categories: categoryOptions(all) };
 }
+
+// The maintenance being done now, and the next one planned (if any)
+const openMaintenance = (records) => ({
+  current: records.find((m) => m.status === "in_progress"),
+  upcoming: records
+    .filter((m) => m.status === "scheduled")
+    .sort((a, b) => new Date(a.downtime_start) - new Date(b.downtime_start))[0],
+});
 
 // [FRONTEND <-> BACKEND] GET /api/equipment/:id (+ latest maintenance record)
 export async function getAdminEquipmentRecord(equipmentId) {
@@ -1190,7 +1310,7 @@ export async function getAdminEquipmentRecord(equipmentId) {
       .catch(() => []),
   ]);
   const done = maint.filter((m) => m.status === "completed");
-  const upcoming = maint.filter((m) => m.status === "scheduled");
+  const { current, upcoming } = openMaintenance(maint);
   return {
     id: e.id,
     recordId: shortCode("EQ", e.id),
@@ -1206,10 +1326,8 @@ export async function getAdminEquipmentRecord(equipmentId) {
         ? "maintenance"
         : "operational",
     lastServiced: done[0]?.downtime_end ? toDayKey(done[0].downtime_end) : "",
-    nextServiceDue: upcoming[0]?.downtime_start
-      ? toDayKey(upcoming[0].downtime_start)
-      : "",
-    adminNote: "",
+    nextServiceDue: upcoming ? toDayKey(upcoming.downtime_start) : "",
+    adminNote: (current || upcoming)?.description || "",
     description: e.description || "",
     imageUrl: photoPath(e),
   };
@@ -1223,50 +1341,99 @@ export async function createAdminEquipment(payload) {
   const f = payload.formData;
   // Read the photo first, so an unusable file is reported before anything is saved
   const photo = f.get("photo") ? await shrinkPhoto(f.get("photo")) : null;
-  const member = formNumber(f, "memberRate");
-  const nonMember = formNumber(f, "nonMemberRate");
+  const { member, nonMember } = ratesOf(f);
   const e = await post("/api/equipment", {
     name: f.get("name"),
     category: f.get("categoryId"),
     rental_rate: member,
-    ...(nonMember != null && nonMember >= member
-      ? { market_rate: nonMember }
-      : {}),
+    ...(nonMember != null ? { market_rate: nonMember } : {}),
     quantity: formNumber(f, "quantity") ?? 1,
     availability_status:
       f.get("isAvailable") === "false" ? "unavailable" : "available",
     ...(f.get("description") ? { description: f.get("description") } : {}),
   });
-  await scheduleMaintenanceIfAsked(e.id, f);
-  if (photo) {
-    try {
-      await uploadPhoto(e.id, photo);
-    } catch (err) {
-      // The record exists now: tell the form, so trying again updates it instead of adding a duplicate
-      const error = new Error(
-        `The equipment was added, but its photo was not uploaded (${err.message}). Save again to retry the photo.`,
-      );
-      error.createdId = e.id;
-      throw error;
-    }
+  let part = "maintenance details were not saved";
+  try {
+    await saveMaintenance(e.id, f, e.quantity);
+    part = "photo was not uploaded";
+    if (photo) await uploadPhoto(e.id, photo);
+  } catch (err) {
+    // The record exists now: tell the form, so trying again updates it instead of adding a duplicate
+    const error = new Error(
+      `The equipment was added, but its ${part} (${err.message}). Save again to retry.`,
+    );
+    error.createdId = e.id;
+    throw error;
   }
   return { id: e.id, recordId: shortCode("EQ", e.id) };
 }
 
-async function scheduleMaintenanceIfAsked(id, f) {
-  if (f.get("maintenanceStatus") !== "maintenance") return;
-  const start = f.get("nextServiceDue")
-    ? dayStart(f.get("nextServiceDue"))
-    : new Date(Date.now() + 60_000);
-  await post(`/api/equipment/${encodeURIComponent(id)}/maintenance`, {
-    maintenance_type: "preventive",
-    downtime_start: (start < new Date()
-      ? new Date(Date.now() + 60_000)
-      : start
-    ).toISOString(),
-    status: "scheduled",
-    ...(f.get("adminNote") ? { description: f.get("adminNote") } : {}),
-  }).catch(() => {});
+function ratesOf(f) {
+  const member = formNumber(f, "memberRate");
+  const nonMember = formNumber(f, "nonMemberRate");
+  if (member != null && nonMember != null && nonMember < member)
+    throw new Error("The non-member rate cannot be lower than the member rate.");
+  return { member, nonMember };
+}
+
+// Brings the maintenance records in line with the form:
+//   "Under maintenance" = work in progress on every unit, starting now
+//   "Operational"       = any work in progress is completed
+//   "Next service due"  = one planned service day
+async function saveMaintenance(equipmentId, f, quantity) {
+  const url = `/api/equipment/${encodeURIComponent(equipmentId)}/maintenance`;
+  const { current, upcoming } = openMaintenance(
+    itemsOf(await get(`${url}?page_size=100`)),
+  );
+  const description = f.get("adminNote") || "";
+  const noteChanged = (m) => description !== (m.description || "");
+
+  if (f.get("maintenanceStatus") === "maintenance") {
+    if (current) {
+      if (noteChanged(current))
+        await patch(`${url}/${current.id}`, { description });
+    } else if (upcoming) {
+      await patch(`${url}/${upcoming.id}`, {
+        status: "in_progress",
+        units_affected: quantity,
+        downtime_end: null,
+        description,
+      });
+    } else {
+      await post(url, {
+        maintenance_type: "repair",
+        units_affected: quantity,
+        downtime_start: new Date(Date.now() - 60_000).toISOString(),
+        status: "in_progress",
+        ...(description ? { description } : {}),
+      });
+    }
+    return;
+  }
+
+  if (current) await patch(`${url}/${current.id}`, { status: "completed" });
+  const day = f.get("nextServiceDue");
+  const window = day && {
+    downtime_start: dayStart(day).toISOString(),
+    downtime_end: dayStart(addDaysKey(day, 1)).toISOString(),
+  };
+  if (!upcoming) {
+    if (day)
+      await post(url, {
+        maintenance_type: "preventive",
+        ...window,
+        ...(description ? { description } : {}),
+      });
+  } else if (!day) {
+    await patch(`${url}/${upcoming.id}`, { status: "cancelled" });
+  } else {
+    const changes = {
+      ...(day !== toDayKey(upcoming.downtime_start) ? window : {}),
+      ...(noteChanged(upcoming) ? { description } : {}),
+    };
+    if (Object.keys(changes).length)
+      await patch(`${url}/${upcoming.id}`, changes);
+  }
 }
 
 // [FRONTEND -> BACKEND] PATCH /api/equipment/:id, then /quantity, /availability and /photo when changed
@@ -1275,8 +1442,7 @@ export async function updateAdminEquipment(payload) {
   const f = payload.formData;
   const photo = f.get("photo") ? await shrinkPhoto(f.get("photo")) : null;
   const current = await get(`/api/equipment/${id}`);
-  const member = formNumber(f, "memberRate");
-  const nonMember = formNumber(f, "nonMemberRate");
+  const { member, nonMember } = ratesOf(f);
   const info = {};
   if (f.get("name") && f.get("name") !== current.name)
     info.name = f.get("name");
@@ -1288,7 +1454,6 @@ export async function updateAdminEquipment(payload) {
     info.rental_rate = member;
   if (
     nonMember != null &&
-    nonMember >= (member ?? current.rental_rate) &&
     nonMember !== current.market_rate
   )
     info.market_rate = nonMember;
@@ -1305,8 +1470,7 @@ export async function updateAdminEquipment(payload) {
       availability_status: availability,
     });
 
-  if (current.maintenance_status === "operational")
-    await scheduleMaintenanceIfAsked(payload.equipmentId, f);
+  await saveMaintenance(payload.equipmentId, f, quantity ?? current.quantity);
 
   if (photo) await uploadPhoto(payload.equipmentId, photo);
   return getAdminEquipmentRecord(payload.equipmentId);
@@ -1320,8 +1484,8 @@ const toAdminReservationRow = (r) => ({
   requesterName: r.user?.full_name || r.user?.login_id || "Farmer",
   membershipLabel: r.pricing_type === "member" ? "Member" : "Non-member",
   equipmentName: r.equipment?.name || "Equipment",
-  startDate: r.start_at,
-  endDate: r.end_at,
+  startDate: toDayKey(r.start_at),
+  endDate: lastDayKey(r.end_at),
   durationDays: r.billable_units,
   totalPrice: r.total_amount,
   status: r.status,
@@ -1344,8 +1508,12 @@ export async function getAdminReservations(filters = {}) {
     countOf("/api/reservations", { status: "pending" }).catch(() => 0),
     countOf("/api/reservations", { status: "approved" }).catch(() => 0),
     countOf("/api/reservations", {}).catch(() => 0),
-    get("/api/reservations?sort=-created_at&page_size=5")
-      .then(itemsOf)
+    get("/api/reservations?sort=-created_at&page_size=50")
+      .then((d) =>
+        itemsOf(d)
+          .filter((r) => r.status !== "pending")
+          .slice(0, 5),
+      )
       .catch(() => []),
   ]);
   const total = Number(data?.total) || 0;
@@ -1417,8 +1585,8 @@ export async function getAdminReservation(reservationId) {
       free == null
         ? ""
         : `${Math.max(0, free)} of ${cal.quantity} units free for these dates`,
-    startDate: r.start_at,
-    endDate: r.end_at,
+    startDate: toDayKey(r.start_at),
+    endDate: lastDayKey(r.end_at),
     durationDays: r.billable_units,
     rateLabel: `${r.pricing_type === "member" ? "Member" : "Non-member"} rate per ${unit}`,
     ratePerDay: r.applied_rate,
@@ -1638,7 +1806,7 @@ export async function getAdminReports(filters = {}) {
         key: "revenue",
         label: "Payments recorded",
         value: revenue,
-        format: "currency",
+        format: "peso",
         change: null,
         changeUnit: "",
         changeLabel: "",
